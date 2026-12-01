@@ -188,6 +188,22 @@ enum BiologicalSex: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum DrugAllergyClass: String, CaseIterable, Identifiable, Codable {
+    case penicillin, sulfa, nsaid, macrolide, fluoroquinolone, statin
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .penicillin: return "Penicillin"
+        case .sulfa: return "Sulfa"
+        case .nsaid: return "NSAID / Aspirin"
+        case .macrolide: return "Macrolide"
+        case .fluoroquinolone: return "Fluoroquinolone"
+        case .statin: return "Statin"
+        }
+    }
+}
+
 struct PatientContext: Codable {
     var age: Double
     var ageLabel: String?
@@ -197,6 +213,9 @@ struct PatientContext: Codable {
     var language: SupportedLanguage
     var readingLevel: ReadingLevel?
     var autoDetectedFromReport: Bool?
+    var isPregnant: Bool?
+    var isBreastfeeding: Bool?
+    var allergies: [DrugAllergyClass]?
 }
 
 struct HistoryPoint: Codable, Identifiable {

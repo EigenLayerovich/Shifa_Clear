@@ -1216,4 +1216,22 @@ export const UAE_DRUG_REGISTRY: DrugProfile[] = [
     defaultTimingNote: 'Supports nerve health, especially helpful with long-term Metformin or PPI use.',
     aliases: ['neurobion', 'methycobal', 'vitamin b12', 'mecobalamin', 'milgamma', 'becom'],
   },
+
+  // ===================== HIGH-ALERT TERATOGENS (DERMATOLOGY / NEUROLOGY) =====================
+  {
+    genericName: 'Isotretinoin',
+    drugClass: 'retinoid_teratogen',
+    tags: ['teratogen_x'],
+    defaultFoodRule: 'with_food',
+    defaultTimingNote: 'CRITICAL: Take with a fatty meal; STRICTLY CONTRAINDICATED in pregnancy and breastfeeding (major birth defect risk).',
+    aliases: ['roaccutane', 'isotretinoin', 'curacne', 'xeractan', 'accutane', 'netlook', 'isotroin'],
+  },
+  {
+    genericName: 'Sodium Valproate (Valproic Acid)',
+    drugClass: 'valproate',
+    tags: ['teratogen_x'],
+    defaultFoodRule: 'with_food',
+    defaultTimingNote: 'CRITICAL: High teratogenic risk (neural tube defects) — do NOT use in pregnancy unless reviewed by a neurologist.',
+    aliases: ['depakine', 'depakote', 'epilim', 'convulex', 'valproate', 'valproic acid', 'sodium valproate'],
+  },
 ];

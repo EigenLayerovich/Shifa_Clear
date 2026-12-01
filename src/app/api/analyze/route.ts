@@ -12,6 +12,7 @@ import {
 import { redactClinicalPII } from '@/lib/clinical/piiRedactor';
 import { parseClinicalTextDeterministically } from '@/lib/clinical/textParser';
 import type {
+  DrugAllergyClass,
   PatientContext,
   PatientNarrative,
   RawExtractedDocument,
@@ -26,21 +27,45 @@ import { checkRateLimit } from '@/lib/security/rateLimit';
 export const maxDuration = 60;
 const MAX_VERCEL_SAFE_BYTES = 4.2 * 1024 * 1024;
 
+const VALID_ALLERGY_CLASSES = new Set<DrugAllergyClass>([
+  'penicillin',
+  'sulfa',
+  'nsaid',
+  'aspirin',
+  'macrolide',
+  'fluoroquinolone',
+  'statin',
+]);
+
 function parseContext(raw?: Partial<PatientContext>): PatientContext {
   const lang: SupportedLanguage = isValidLanguage(raw?.language) ? raw.language : 'en';
   const readingLevel: ReadingLevel = isValidReadingLevel(raw?.readingLevel)
     ? raw.readingLevel
     : 'standard';
   const age = typeof raw?.age === 'number' && Number.isFinite(raw.age) && raw.age >= 0 && raw.age < 120 ? raw.age : 45;
+  const sex = raw?.sex === 'female' ? 'female' : 'male';
+  const allergies = Array.isArray(raw?.allergies)
+    ? Array.from(
+        new Set(
+          raw.allergies.filter((a): a is DrugAllergyClass =>
+            typeof a === 'string' && VALID_ALLERGY_CLASSES.has(a as DrugAllergyClass),
+          ),
+        ),
+      )
+    : undefined;
   return {
     age,
     ageLabel: raw?.ageLabel,
     isPediatric: age < 18,
-    sex: raw?.sex === 'female' ? 'female' : 'male',
+    sex,
     unitSystem: raw?.unitSystem === 'US' ? 'US' : 'SI',
     language: lang,
     readingLevel,
     autoDetectedFromReport: raw?.autoDetectedFromReport,
+    isPregnant: sex === 'female' && Boolean(raw?.isPregnant),
+    isBreastfeeding: sex === 'female' && Boolean(raw?.isBreastfeeding),
+    allergies: allergies && allergies.length > 0 ? allergies : undefined,
+    ramadanMode: Boolean(raw?.ramadanMode),
   };
 }
 

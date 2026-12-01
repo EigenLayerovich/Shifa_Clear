@@ -6,6 +6,15 @@ export type BiologicalSex = 'male' | 'female';
 
 export type ReadingLevel = 'simple' | 'standard' | 'clinical';
 
+export type DrugAllergyClass =
+  | 'penicillin'
+  | 'sulfa'
+  | 'nsaid'
+  | 'aspirin'
+  | 'macrolide'
+  | 'fluoroquinolone'
+  | 'statin';
+
 export type OrganSystem =
   | 'Glycemic'
   | 'Lipids & Cardiac'
@@ -48,6 +57,11 @@ export interface PatientContext {
   language: SupportedLanguage;
   readingLevel?: ReadingLevel;
   autoDetectedFromReport?: boolean;
+  /** Optional clinical safety flags for deterministic pregnancy, lactation, allergy & Ramadan guardrails */
+  isPregnant?: boolean;
+  isBreastfeeding?: boolean;
+  allergies?: DrugAllergyClass[];
+  ramadanMode?: boolean;
 }
 
 export interface BiomarkerHistoryPoint {
@@ -156,7 +170,10 @@ export interface ClinicalAlert {
     | 'duplicate_therapy'
     | 'timing_conflict'
     | 'renal_caution'
-    | 'patient_identity';
+    | 'patient_identity'
+    | 'pregnancy_lactation'
+    | 'drug_allergy'
+    | 'geriatric_beers';
   title: string;
   clinicalRationale: string;
   recommendedAction: string;

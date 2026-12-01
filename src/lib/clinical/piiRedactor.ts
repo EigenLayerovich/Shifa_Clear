@@ -50,9 +50,9 @@ export function redactClinicalPII(rawText: string): PiiRedactionResult {
     'Phone',
   );
 
-  // 5. Hospital MRN / Patient ID / File No / UHID
+  // 5. Hospital MRN / Patient ID / File No / UHID (supports SEHA-998877, CCAD-44123, AHD/2026/1234, and numeric IDs)
   applyMask(
-    /\b(MRN|Patient\s*ID|File\s*No\.?|UHID|Sample\s*ID|Encounter\s*ID)\s*([:#-]?)\s*([A-Z]{0,6}\d[A-Z0-9-]{3,18})\b/gi,
+    /\b(MRN|Patient\s*ID|File\s*No\.?|UHID|Sample\s*ID|Encounter\s*ID)\s*([:#-]?)\s*([A-Z]{0,8}[-/]?[A-Z0-9/-]*\d[A-Z0-9/-]{2,18})\b/gi,
     (_m, label, sep) => `${label}${sep ? `${sep} ` : ' '}[REDACTED_MRN]`,
     'MRN / Patient ID',
   );

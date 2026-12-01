@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Camera, Loader2, Pill, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Barcode, Camera, Loader2, Pill, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { UAE_DRUG_REGISTRY } from '@/lib/clinical/drugRegistry';
 import { evaluateMedications } from '@/lib/clinical/medications';
-import type { BiologicalSex, RawMedication } from '@/lib/clinical/types';
+import type { BiologicalSex, DrugAllergyClass, RawMedication } from '@/lib/clinical/types';
+import { parseUaePharmacyBarcode } from '@/lib/clinical/uaeBarcodes';
 
 interface SelectedQuickMed {
   brandName: string;
@@ -17,12 +18,20 @@ interface QuickDrugCheckerModalProps {
   onClose: () => void;
   defaultAge: number;
   defaultSex: BiologicalSex;
+  defaultPregnant?: boolean;
+  defaultBreastfeeding?: boolean;
+  defaultAllergies?: DrugAllergyClass[];
   sessionApiKey?: string;
   onSubmitCheck: (
     meds: RawMedication[],
     creatinineUmol?: number,
     overrideAge?: number,
     overrideSex?: BiologicalSex,
+    overrideSafety?: {
+      isPregnant?: boolean;
+      isBreastfeeding?: boolean;
+      allergies?: DrugAllergyClass[];
+    },
   ) => void;
 }
 
@@ -31,16 +40,23 @@ export function QuickDrugCheckerModal({
   onClose,
   defaultAge,
   defaultSex,
+  defaultPregnant = false,
+  defaultBreastfeeding = false,
+  defaultAllergies = [],
   sessionApiKey,
   onSubmitCheck,
 }: QuickDrugCheckerModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const boxInputRef = useRef<HTMLInputElement>(null);
   const [drugQuery, setDrugQuery] = useState('');
+  const [barcodeInput, setBarcodeInput] = useState('');
   const [selectedMeds, setSelectedMeds] = useState<SelectedQuickMed[]>([]);
   const [optionalCreatinine, setOptionalCreatinine] = useState('');
   const [checkAge, setCheckAge] = useState(defaultAge);
   const [checkSex, setCheckSex] = useState<BiologicalSex>(defaultSex);
+  const [checkPregnant, setCheckPregnant] = useState(defaultPregnant);
+  const [checkBreastfeeding, setCheckBreastfeeding] = useState(defaultBreastfeeding);
+  const [checkAllergies, setCheckAllergies] = useState<DrugAllergyClass[]>(defaultAllergies);
   const [isScanningBox, setIsScanningBox] = useState(false);
   const [scanStatus, setScanStatus] = useState<string | null>(null);
 
@@ -51,11 +67,14 @@ export function QuickDrugCheckerModal({
     if (open && !dialog.open) {
       setCheckAge(defaultAge);
       setCheckSex(defaultSex);
+      setCheckPregnant(defaultPregnant);
+      setCheckBreastfeeding(defaultBreastfeeding);
+      setCheckAllergies(defaultAllergies);
       dialog.showModal();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open, defaultAge, defaultSex]);
+  }, [open, defaultAge, defaultSex, defaultPregnant, defaultBreastfeeding, defaultAllergies]);
 
   // Progressive fallback for closedby="any" where native support is absent
   useEffect(() => {
@@ -142,16 +161,69 @@ export function QuickDrugCheckerModal({
         frequency: 'OD',
       })),
       [],
-      checkAge,
+      {
+        age: checkAge,
+        sex: checkSex,
+        isPregnant: checkSex === 'female' && checkPregnant,
+        isBreastfeeding: checkSex === 'female' && checkBreastfeeding,
+        allergies: checkAllergies,
+      },
     );
     return alerts;
-  }, [selectedMeds, checkAge]);
+  }, [selectedMeds, checkAge, checkSex, checkPregnant, checkBreastfeeding, checkAllergies]);
+
+  const applyBarcodeValue = (rawCode: string): boolean => {
+    const parsed = parseUaePharmacyBarcode(rawCode);
+    if (!parsed.matchedDrug) {
+      setScanStatus(
+        parsed.ean13
+          ? `Barcode ${parsed.ean13} read, but not yet in offline UAE catalog — use Search or Box Photo OCR.`
+          : 'Unrecognized barcode format. Enter a 13-digit EAN-13 or UAE Tatmeen GS1 string (01...).',
+      );
+      return false;
+    }
+    const { brandName, genericName, drugClass, strength, manufacturer } = parsed.matchedDrug;
+    addQuickMed({ brandName, genericName, drugClass });
+    const expiryNote = parsed.expiryISO
+      ? parsed.isExpired
+        ? ` • EXPIRED (${parsed.expiryISO})!`
+        : ` • Exp: ${parsed.expiryISO}`
+      : '';
+    setScanStatus(
+      `Instant Offline Barcode Match (<1ms): ${brandName} ${strength} (${genericName} · ${manufacturer})${expiryNote}`,
+    );
+    setBarcodeInput('');
+    return true;
+  };
 
   const handleBoxPhotoSelected = async (file?: File) => {
     if (!file) return;
     setIsScanningBox(true);
     setScanStatus(null);
     try {
+      // 1. Try instant offline browser BarcodeDetector (Tatmeen GS1 DataMatrix / EAN-13) first!
+      if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const Detector = (window as any).BarcodeDetector;
+          const detector = new Detector({
+            formats: ['ean_13', 'data_matrix', 'code_128', 'upc_a', 'qr_code'],
+          });
+          const bitmap = await createImageBitmap(file);
+          const barcodes = await detector.detect(bitmap);
+          for (const bc of barcodes) {
+            if (bc?.rawValue && applyBarcodeValue(bc.rawValue)) {
+              setIsScanningBox(false);
+              if (boxInputRef.current) boxInputRef.current.value = '';
+              return;
+            }
+          }
+        } catch {
+          // Fall through cleanly to Gemini Box OCR
+        }
+      }
+
+      // 2. Fallback to multimodal Gemini Box OCR
       const formData = new FormData();
       formData.append('file', file);
       const headers: Record<string, string> = {};
@@ -210,6 +282,11 @@ export function QuickDrugCheckerModal({
       !Number.isNaN(crVal) && crVal > 0 ? crVal : undefined,
       checkAge,
       checkSex,
+      {
+        isPregnant: checkSex === 'female' && checkPregnant,
+        isBreastfeeding: checkSex === 'female' && checkBreastfeeding,
+        allergies: checkAllergies,
+      },
     );
     onClose();
   };
@@ -232,7 +309,7 @@ export function QuickDrugCheckerModal({
                 Quick Drug Interaction &amp; CKD-EPI Checker
               </h2>
               <p className="text-xs text-slate-600">
-                150 drug profiles • 620+ UAE/Gulf brands • 40 RxList, pediatric &amp; cross-domain rules (&lt; 10ms)
+                150+ drug profiles • 620+ UAE brands • Tatmeen GS1 barcode, pregnancy, allergy &amp; Beers rules (&lt; 10ms)
               </p>
             </div>
           </div>
@@ -274,7 +351,11 @@ export function QuickDrugCheckerModal({
                 <button
                   type="button"
                   aria-pressed={checkSex === 'male'}
-                  onClick={() => setCheckSex('male')}
+                  onClick={() => {
+                    setCheckSex('male');
+                    setCheckPregnant(false);
+                    setCheckBreastfeeding(false);
+                  }}
                   className={`min-h-[32px] rounded-lg px-2.5 transition ${
                     checkSex === 'male' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'
                   }`}
@@ -292,6 +373,67 @@ export function QuickDrugCheckerModal({
                   Female
                 </button>
               </div>
+            </div>
+
+            {/* Pregnancy, Breastfeeding & Allergy Safety Guardrail Chips */}
+            <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-slate-200/80 pt-2.5 text-[11px] font-bold">
+              <span className="text-slate-500">Guardrails:</span>
+              {checkSex === 'female' && (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={checkPregnant}
+                    onClick={() => setCheckPregnant((v) => !v)}
+                    className={`min-h-[28px] rounded-lg px-2.5 transition ${
+                      checkPregnant
+                        ? 'bg-rose-700 text-white'
+                        : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-rose-50'
+                    }`}
+                  >
+                    Pregnant
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={checkBreastfeeding}
+                    onClick={() => setCheckBreastfeeding((v) => !v)}
+                    className={`min-h-[28px] rounded-lg px-2.5 transition ${
+                      checkBreastfeeding
+                        ? 'bg-amber-700 text-white'
+                        : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-amber-50'
+                    }`}
+                  >
+                    Breastfeeding
+                  </button>
+                </>
+              )}
+              {(
+                [
+                  { id: 'penicillin', label: 'Penicillin Allergy' },
+                  { id: 'sulfa', label: 'Sulfa Allergy' },
+                  { id: 'nsaid', label: 'NSAID / Aspirin Allergy' },
+                ] as const
+              ).map((al) => {
+                const active = checkAllergies.includes(al.id);
+                return (
+                  <button
+                    key={al.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setCheckAllergies((prev) =>
+                        prev.includes(al.id) ? prev.filter((x) => x !== al.id) : [...prev, al.id],
+                      )
+                    }
+                    className={`min-h-[28px] rounded-lg px-2.5 transition ${
+                      active
+                        ? 'bg-rose-700 text-white'
+                        : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-rose-50'
+                    }`}
+                  >
+                    {al.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -444,6 +586,45 @@ export function QuickDrugCheckerModal({
                 {scanStatus}
               </p>
             )}
+
+            {/* Instant Offline UAE Tatmeen GS1 / EAN-13 Barcode Lookup */}
+            <div className="flex w-full flex-wrap items-center gap-2 border-t border-teal-200/70 pt-2.5">
+              <div className="relative min-w-[200px] flex-1">
+                <Barcode
+                  className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-teal-700"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={barcodeInput}
+                  onChange={(e) => setBarcodeInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && barcodeInput.trim()) {
+                      e.preventDefault();
+                      applyBarcodeValue(barcodeInput);
+                    }
+                  }}
+                  placeholder="Enter UAE EAN-13 or Tatmeen GS1 code (e.g. 4054839100502)"
+                  aria-label="UAE Pharmacy EAN-13 or Tatmeen GS1 barcode"
+                  className="min-h-[38px] w-full rounded-xl border border-teal-200 bg-white ps-9 pe-3 text-xs font-medium text-slate-900"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={!barcodeInput.trim()}
+                onClick={() => applyBarcodeValue(barcodeInput)}
+                className="min-h-[38px] rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-40"
+              >
+                Lookup Offline
+              </button>
+              <button
+                type="button"
+                onClick={() => applyBarcodeValue('(01)04054839100502(17)280531(10)UAE88')}
+                className="min-h-[38px] rounded-xl border border-teal-200 bg-white px-2.5 text-[11px] font-bold text-teal-800 hover:bg-teal-50"
+              >
+                Sample Tatmeen Scan
+              </button>
+            </div>
           </div>
 
           {/* Aligned Inputs */}

@@ -197,6 +197,78 @@ struct IntakeView: View {
                             }
                             .pickerStyle(.segmented)
                         }
+
+                        // Pregnancy, Breastfeeding & Allergy Safety Guardrails
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Safety Guardrails")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(ShifaTheme.inkMuted)
+                                Spacer()
+                                if vm.age >= 65 {
+                                    Text("AGS Beers ≥65y Active")
+                                        .font(.system(size: 9.5, weight: .bold))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(ShifaTheme.tealSoft, in: Capsule())
+                                        .foregroundStyle(ShifaTheme.tealText)
+                                }
+                            }
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    if vm.sex == .female {
+                                        Button {
+                                            vm.isPregnant.toggle()
+                                        } label: {
+                                            Text("Pregnant")
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(
+                                                    vm.isPregnant ? Color.red : ShifaTheme.surfaceSubtle,
+                                                    in: Capsule()
+                                                )
+                                                .foregroundStyle(vm.isPregnant ? Color.white : ShifaTheme.inkMuted)
+                                        }
+                                        .buttonStyle(.plain)
+
+                                        Button {
+                                            vm.isBreastfeeding.toggle()
+                                        } label: {
+                                            Text("Breastfeeding")
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(
+                                                    vm.isBreastfeeding ? Color.orange : ShifaTheme.surfaceSubtle,
+                                                    in: Capsule()
+                                                )
+                                                .foregroundStyle(vm.isBreastfeeding ? Color.white : ShifaTheme.inkMuted)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+
+                                    ForEach(DrugAllergyClass.allCases) { allergy in
+                                        let active = vm.selectedAllergies.contains(allergy)
+                                        Button {
+                                            vm.toggleAllergy(allergy)
+                                        } label: {
+                                            Text("\(allergy.label) Allergy")
+                                                .font(.caption2.bold())
+                                                .padding(.horizontal, 10)
+                                                .padding(.vertical, 6)
+                                                .background(
+                                                    active ? Color.red : ShifaTheme.surfaceSubtle,
+                                                    in: Capsule()
+                                                )
+                                                .foregroundStyle(active ? Color.white : ShifaTheme.inkMuted)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Divider().overlay(ShifaTheme.border)

@@ -17,20 +17,36 @@ import {
   X,
 } from 'lucide-react';
 import { redactClinicalPII } from '@/lib/clinical/piiRedactor';
-import type { BiologicalSex, ReadingLevel, SupportedLanguage } from '@/lib/clinical/types';
+import type { BiologicalSex, DrugAllergyClass, ReadingLevel, SupportedLanguage } from '@/lib/clinical/types';
 import { DEMO_CASES } from '@/lib/demo/cases';
 import { LANGUAGE_MAP, UI_STRINGS } from '@/lib/i18n/uiStrings';
+
+const ALLERGY_OPTIONS: Array<{ id: DrugAllergyClass; label: string }> = [
+  { id: 'penicillin', label: 'Penicillin' },
+  { id: 'sulfa', label: 'Sulfa' },
+  { id: 'nsaid', label: 'NSAID / Aspirin' },
+  { id: 'macrolide', label: 'Macrolide' },
+  { id: 'fluoroquinolone', label: 'Fluoroquinolone' },
+  { id: 'statin', label: 'Statin' },
+];
 
 interface IntakePanelProps {
   language: SupportedLanguage;
   age: number;
   sex: BiologicalSex;
   readingLevel: ReadingLevel;
+  isPregnant: boolean;
+  isBreastfeeding: boolean;
+  allergies: DrugAllergyClass[];
   onAgeChange: (age: number) => void;
   onSexChange: (sex: BiologicalSex) => void;
   onReadingLevelChange: (level: ReadingLevel) => void;
+  onPregnantChange: (val: boolean) => void;
+  onBreastfeedingChange: (val: boolean) => void;
+  onToggleAllergy: (allergy: DrugAllergyClass) => void;
   isLoading: boolean;
   errorMessage: string | null;
+  pdfRedactionNotice?: string | null;
   onAnalyzeFiles: (files: File[]) => void;
   onAnalyzeText: (text: string) => void;
   onSelectDemoCase: (caseId: string) => void;
@@ -44,11 +60,18 @@ export function IntakePanel({
   age,
   sex,
   readingLevel,
+  isPregnant,
+  isBreastfeeding,
+  allergies,
   onAgeChange,
   onSexChange,
   onReadingLevelChange,
+  onPregnantChange,
+  onBreastfeedingChange,
+  onToggleAllergy,
   isLoading,
   errorMessage,
+  pdfRedactionNotice,
   onAnalyzeFiles,
   onAnalyzeText,
   onSelectDemoCase,
@@ -434,6 +457,63 @@ export function IntakePanel({
           </div>
         </div>
 
+        {/* Clinical Safety Flags Strip (Pregnancy, Breastfeeding, Known Drug Allergies & Beers >=65y) */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#EFECE5] bg-[#FAF9F6] px-6 py-2.5 text-xs">
+          <span className="font-semibold text-[#57534E]">Safety Flags:</span>
+          {sex === 'female' && (
+            <>
+              <button
+                type="button"
+                aria-pressed={isPregnant}
+                onClick={() => onPregnantChange(!isPregnant)}
+                className={`min-h-[30px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                  isPregnant
+                    ? 'bg-rose-700 text-white shadow-2xs'
+                    : 'border border-[#DDD8CE] bg-white text-[#57534E] hover:border-rose-300 hover:text-rose-800'
+                }`}
+              >
+                Pregnant
+              </button>
+              <button
+                type="button"
+                aria-pressed={isBreastfeeding}
+                onClick={() => onBreastfeedingChange(!isBreastfeeding)}
+                className={`min-h-[30px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                  isBreastfeeding
+                    ? 'bg-amber-700 text-white shadow-2xs'
+                    : 'border border-[#DDD8CE] bg-white text-[#57534E] hover:border-amber-300 hover:text-amber-800'
+                }`}
+              >
+                Breastfeeding
+              </button>
+            </>
+          )}
+          <span className="text-[11px] text-[#78716C]">Allergies:</span>
+          {ALLERGY_OPTIONS.map((al) => {
+            const active = allergies.includes(al.id);
+            return (
+              <button
+                key={al.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onToggleAllergy(al.id)}
+                className={`min-h-[30px] rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-rose-700 text-white shadow-2xs'
+                    : 'border border-[#DDD8CE] bg-white text-[#57534E] hover:border-rose-300 hover:text-rose-800'
+                }`}
+              >
+                {al.label}
+              </button>
+            );
+          })}
+          {age >= 65 && (
+            <span className="ms-auto rounded-full bg-[#F2F7F5] px-2.5 py-0.5 text-[10px] font-semibold text-[#0D5C56] ring-1 ring-[#DCE5E2]">
+              AGS Beers ≥65y Active
+            </span>
+          )}
+        </div>
+
         {/* Workspace Controls: Clean Mode Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE5] px-6 py-3">
           <div className="flex flex-wrap gap-1.5">
@@ -529,9 +609,15 @@ export function IntakePanel({
               <p className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#78716C]">
                 <Lock className="h-3 w-3 shrink-0 text-[#0D5C56]" aria-hidden="true" />
                 <span>
-                  Privacy notice: pasted/dictated text is PII-redacted on-device before AI. Uploaded photos/PDFs are sent directly to Gemini OCR — crop or cover names &amp; Emirates IDs first if desired.
+                  On-Device PDPL Privacy: digital lab PDFs &amp; pasted text are extracted and PII-redacted locally before AI transmission (names, Emirates IDs &amp; MRNs masked). Scanned photo-only PDFs/images fall back to Gemini OCR — cover personal headers if desired.
                 </span>
               </p>
+              {pdfRedactionNotice && (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#F2F7F5] px-3 py-1.5 text-[11px] font-semibold text-[#0D5C56] ring-1 ring-[#C6DDD7]">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{pdfRedactionNotice}</span>
+                </p>
+              )}
             </div>
 
             {queuedFiles.length > 0 && (

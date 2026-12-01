@@ -9,10 +9,12 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { extractAndRedactDigitalPdf } from '@/lib/clinical/clientPdfRedactor';
 import { evaluateClinicalDocument } from '@/lib/clinical/engine';
 import { getSafeDisplayNarrative } from '@/lib/clinical/factCheck';
 import type {
   BiologicalSex,
+  DrugAllergyClass,
   RawMedication,
   ReadingLevel,
   ShifaClearAnalysisResponse,
@@ -46,6 +48,10 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
   const [readingLevel, setReadingLevel] = useState<ReadingLevel>('standard');
   const [age, setAge] = useState(54);
   const [sex, setSex] = useState<BiologicalSex>('male');
+  const [isPregnant, setIsPregnant] = useState(false);
+  const [isBreastfeeding, setIsBreastfeeding] = useState(false);
+  const [allergies, setAllergies] = useState<DrugAllergyClass[]>([]);
+  const [pdfRedactionNotice, setPdfRedactionNotice] = useState<string | null>(null);
 
   const [analysis, setAnalysis] = useState<ShifaClearAnalysisResponse | null>(null);
   const [savedOfflineReport, setSavedOfflineReport] = useState<ShifaClearAnalysisResponse | null>(null);
@@ -257,6 +263,9 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
             unitSystem: effectiveUnit,
             language: effectiveLang,
             readingLevel,
+            isPregnant: effectiveSex === 'female' && isPregnant,
+            isBreastfeeding: effectiveSex === 'female' && isBreastfeeding,
+            allergies: allergies.length > 0 ? allergies : undefined,
           },
         }),
       });
@@ -298,23 +307,82 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
     if (files.length === 0) return;
     stopAnyAudio();
     setErrorMessage(null);
+    setPdfRedactionNotice(null);
     setIsLoading(true);
     try {
-      const formData = new FormData();
-      for (const f of files) {
-        const readyFile = await compressLargeImageIfNeeded(f);
-        formData.append('files', readyFile);
-      }
-      formData.append(
-        'patientContext',
-        JSON.stringify({ age, sex, unitSystem, language, readingLevel }),
-      );
+      const locallyRedactedTexts: string[] = [];
+      let totalLocalRedactions = 0;
+      const redactedCategories = new Set<string>();
+      const filesNeedingOcr: File[] = [];
 
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: buildHeaders(false),
-        body: formData,
-      });
+      // True On-Device UAE PDPL Shield: attempt local digital PDF text extraction & PII scrubbing BEFORE upload!
+      for (const f of files) {
+        const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+        if (isPdf) {
+          const bytes = new Uint8Array(await f.arrayBuffer());
+          const outcome = await extractAndRedactDigitalPdf(bytes);
+          if (outcome.extractedLocally) {
+            locallyRedactedTexts.push(`--- Document: ${f.name} ---\n${outcome.sanitizedText}`);
+            totalLocalRedactions += outcome.redactionCount;
+            outcome.redactedCategories.forEach((c) => redactedCategories.add(c));
+            continue;
+          }
+        }
+        filesNeedingOcr.push(f);
+      }
+
+      const safetyPatientContext = {
+        age,
+        sex,
+        unitSystem,
+        language,
+        readingLevel,
+        isPregnant: sex === 'female' && isPregnant,
+        isBreastfeeding: sex === 'female' && isBreastfeeding,
+        allergies: allergies.length > 0 ? allergies : undefined,
+      };
+
+      if (locallyRedactedTexts.length > 0) {
+        const catStr =
+          redactedCategories.size > 0
+            ? ` (${Array.from(redactedCategories).join(', ')})`
+            : '';
+        setPdfRedactionNotice(
+          filesNeedingOcr.length === 0
+            ? `On-Device UAE PDPL Shield: extracted digital PDF locally & masked ${totalLocalRedactions} PII item(s)${catStr} — raw PDF never uploaded.`
+            : `On-Device PDPL Shield redacted ${totalLocalRedactions} PII item(s)${catStr} from digital PDF(s); sending scanned image(s) to OCR.`,
+        );
+      }
+
+      let res: Response;
+      if (filesNeedingOcr.length === 0 && locallyRedactedTexts.length > 0) {
+        // Pure locally redacted path — ZERO raw PDF bytes transmitted!
+        res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: buildHeaders(true),
+          body: JSON.stringify({
+            rawText: locallyRedactedTexts.join('\n\n'),
+            patientContext: safetyPatientContext,
+          }),
+        });
+      } else {
+        const formData = new FormData();
+        for (const f of filesNeedingOcr) {
+          const readyFile = await compressLargeImageIfNeeded(f);
+          formData.append('files', readyFile);
+        }
+        if (locallyRedactedTexts.length > 0) {
+          formData.append('rawText', locallyRedactedTexts.join('\n\n'));
+        }
+        formData.append('patientContext', JSON.stringify(safetyPatientContext));
+
+        res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: buildHeaders(false),
+          body: formData,
+        });
+      }
+
       const data = (await res.json()) as ShifaClearAnalysisResponse & { error?: string };
       if (!res.ok) throw new Error(data.error || 'Could not analyze uploaded document(s).');
       if (data.evaluation?.patientContext?.autoDetectedFromReport) {
@@ -334,11 +402,20 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
     creatinineUmol?: number,
     overrideAge?: number,
     overrideSex?: BiologicalSex,
+    overrideSafety?: {
+      isPregnant?: boolean;
+      isBreastfeeding?: boolean;
+      allergies?: DrugAllergyClass[];
+    },
   ) => {
     stopAnyAudio();
     setErrorMessage(null);
     const effectiveAge = overrideAge ?? age;
     const effectiveSex = overrideSex ?? sex;
+    const effectivePregnant = overrideSafety?.isPregnant ?? (effectiveSex === 'female' && isPregnant);
+    const effectiveBreastfeeding =
+      overrideSafety?.isBreastfeeding ?? (effectiveSex === 'female' && isBreastfeeding);
+    const effectiveAllergies = overrideSafety?.allergies ?? allergies;
     const evaluation = evaluateClinicalDocument(
       {
         documentType: creatinineUmol ? 'mixed' : 'prescription',
@@ -355,6 +432,9 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
         sex: effectiveSex,
         unitSystem,
         language,
+        isPregnant: effectivePregnant,
+        isBreastfeeding: effectiveBreastfeeding,
+        allergies: effectiveAllergies.length > 0 ? effectiveAllergies : undefined,
       },
     );
 
@@ -431,7 +511,16 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
         headers: buildHeaders(true),
         body: JSON.stringify({
           rawText,
-          patientContext: { age, sex, unitSystem, language, readingLevel },
+          patientContext: {
+            age,
+            sex,
+            unitSystem,
+            language,
+            readingLevel,
+            isPregnant: sex === 'female' && isPregnant,
+            isBreastfeeding: sex === 'female' && isBreastfeeding,
+            allergies: allergies.length > 0 ? allergies : undefined,
+          },
         }),
       });
       const data = await res.json();
@@ -748,17 +837,32 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
             age={age}
             sex={sex}
             readingLevel={readingLevel}
+            isPregnant={isPregnant}
+            isBreastfeeding={isBreastfeeding}
+            allergies={allergies}
             onAgeChange={(val) => {
               setAge(val);
               setFamilyProfile('custom');
             }}
             onSexChange={(val) => {
               setSex(val);
+              if (val === 'male') {
+                setIsPregnant(false);
+                setIsBreastfeeding(false);
+              }
               setFamilyProfile('custom');
             }}
             onReadingLevelChange={setReadingLevel}
+            onPregnantChange={setIsPregnant}
+            onBreastfeedingChange={setIsBreastfeeding}
+            onToggleAllergy={(al) =>
+              setAllergies((prev) =>
+                prev.includes(al) ? prev.filter((x) => x !== al) : [...prev, al],
+              )
+            }
             isLoading={isLoading}
             errorMessage={errorMessage}
+            pdfRedactionNotice={pdfRedactionNotice}
             onAnalyzeFiles={handleAnalyzeFiles}
             onAnalyzeText={handleAnalyzeText}
             onSelectDemoCase={(id) => runDemoCase(id)}
@@ -1039,6 +1143,9 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
         onClose={() => setDrugCheckerOpen(false)}
         defaultAge={age}
         defaultSex={sex}
+        defaultPregnant={isPregnant}
+        defaultBreastfeeding={isBreastfeeding}
+        defaultAllergies={allergies}
         sessionApiKey={sessionApiKey}
         onSubmitCheck={handleQuickDrugCheck}
       />

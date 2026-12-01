@@ -327,7 +327,13 @@ export function evaluateClinicalDocument(
   const { medications, alerts: medAlerts } = evaluateMedications(
     rawDoc.medications,
     evaluatedBiomarkers,
-    context.age,
+    {
+      age: context.age,
+      sex: context.sex,
+      isPregnant: context.isPregnant,
+      isBreastfeeding: context.isBreastfeeding,
+      allergies: context.allergies,
+    },
   );
 
   if (medications.length > 0) {

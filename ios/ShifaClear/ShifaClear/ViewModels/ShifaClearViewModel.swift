@@ -17,6 +17,9 @@ final class ShifaClearViewModel {
     var readingLevel: ReadingLevel = .standard
     var age: Int = 35
     var sex: BiologicalSex = .male
+    var isPregnant: Bool = false
+    var isBreastfeeding: Bool = false
+    var selectedAllergies: Set<DrugAllergyClass> = []
 
     var analysis: ShifaClearAnalysisResponse?
     var savedOfflineReport: ShifaClearAnalysisResponse?
@@ -48,8 +51,19 @@ final class ShifaClearViewModel {
             sex: sex,
             unitSystem: unitSystem,
             language: language,
-            readingLevel: readingLevel
+            readingLevel: readingLevel,
+            isPregnant: sex == .female ? isPregnant : false,
+            isBreastfeeding: sex == .female ? isBreastfeeding : false,
+            allergies: selectedAllergies.isEmpty ? nil : Array(selectedAllergies)
         )
+    }
+
+    func toggleAllergy(_ allergy: DrugAllergyClass) {
+        if selectedAllergies.contains(allergy) {
+            selectedAllergies.remove(allergy)
+        } else {
+            selectedAllergies.insert(allergy)
+        }
     }
 
     /// Family profile switcher strictly sets age & sex — NEVER auto-toggles Elder Mode!

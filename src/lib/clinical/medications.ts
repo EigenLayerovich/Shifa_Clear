@@ -1,9 +1,11 @@
 import { UAE_DRUG_REGISTRY, type DrugProfile } from './drugRegistry';
 import type {
   ClinicalAlert,
+  DrugAllergyClass,
   EvaluatedBiomarker,
   EvaluatedMedication,
   FoodRule,
+  PatientContext,
   RawMedication,
   TimeSlot,
 } from './types';
@@ -129,11 +131,24 @@ function inferFoodRule(timingNotes = '', defaultRule: FoodRule = 'any'): FoodRul
   return defaultRule;
 }
 
+export interface MedicationSafetyContext {
+  age: number;
+  sex?: PatientContext['sex'];
+  isPregnant?: boolean;
+  isBreastfeeding?: boolean;
+  allergies?: DrugAllergyClass[];
+}
+
 export function evaluateMedications(
   rawMeds: RawMedication[],
   evaluatedBiomarkers: EvaluatedBiomarker[] = [],
-  patientAge = 45,
+  patientAgeOrContext: number | MedicationSafetyContext = 45,
 ): { medications: EvaluatedMedication[]; alerts: ClinicalAlert[] } {
+  const safetyCtx: MedicationSafetyContext =
+    typeof patientAgeOrContext === 'number'
+      ? { age: patientAgeOrContext }
+      : patientAgeOrContext;
+  const patientAge = safetyCtx.age;
   const entries: ResolvedMedEntry[] = rawMeds.map((med, idx) => {
     const profile = resolveDrugProfile(med.brandName, med.genericName);
     const drugClass = profile?.drugClass || 'other';
@@ -957,6 +972,295 @@ export function evaluateMedications(
           'Verify this prescription directly with your pediatrician before starting.',
         involvedItems: involvedLabels(fluoroquinolones),
         ruleId: 'PED_FLUOROQUINOLONE',
+      });
+    }
+  }
+
+  // =========================================================================
+  // 7. PREGNANCY & BREASTFEEDING SAFETY GUARDRAILS (ACOG / FDA / UKTIS)
+  // =========================================================================
+  if (safetyCtx.isPregnant) {
+    // 7A: Absolute Teratogens / Pregnancy Contraindicated (Category X / Fetotoxic RAAS / Warfarin)
+    const highRiskTeratogens = dedupe([
+      ...byClass('dmard_mtx', 'retinoid_teratogen', 'valproate', 'anticoagulant_vka', 'ace_inhibitor', 'arb', 'arni'),
+      ...byTag('teratogen_x'),
+    ]);
+    if (highRiskTeratogens.length > 0) {
+      markFlag(highRiskTeratogens, 'CONTRAINDICATED IN PREGNANCY');
+      alerts.push({
+        id: 'alert-pregnancy-teratogen-critical',
+        severity: 'critical',
+        category: 'pregnancy_lactation',
+        title: `PREGNANCY CONTRAINDICATION: High-Risk Fetal / Teratogen Alert (${names(highRiskTeratogens)})`,
+        clinicalRationale: `${names(highRiskTeratogens)} is contraindicated during pregnancy due to major risks of birth defects, fetal kidney injury (RAAS blockers), or fetal bleeding (Warfarin).`,
+        recommendedAction:
+          'Do NOT start or continue without urgent OB-GYN / prescribing physician review — ask immediately about pregnancy-safe alternatives (never stop antiseizure or heart medications without physician guidance).',
+        involvedItems: involvedLabels(highRiskTeratogens),
+        ruleId: 'PREG_TERATOGEN_CONTRAINDICATED',
+      });
+    }
+
+    // 7B: Major Pregnancy Caution (Statins, NSAIDs, Tetracyclines, Fluoroquinolones, Carbimazole, Lithium)
+    const pregCaution = dedupe([
+      ...byTag('statin'),
+      ...byClass('nsaid', 'tetracycline', 'fluoroquinolone', 'antithyroid', 'mood_stabilizer_lithium'),
+    ]);
+    if (pregCaution.length > 0) {
+      markFlag(pregCaution, 'Pregnancy caution — OB-GYN review');
+      alerts.push({
+        id: 'alert-pregnancy-fetal-caution',
+        severity: 'major',
+        category: 'pregnancy_lactation',
+        title: `Pregnancy Safety Review Needed: ${names(pregCaution)}`,
+        clinicalRationale: `${names(pregCaution)} carries documented fetal precautions during pregnancy (e.g., NSAIDs after 20 weeks risk premature ductus arteriosus closure and low amniotic fluid; tetracyclines affect bone/teeth; statins and Carbimazole require specialist review).`,
+        recommendedAction:
+          'Confirm with your OB-GYN before taking these medications during pregnancy; ask about pregnancy-safe substitutes.',
+        involvedItems: involvedLabels(pregCaution),
+        ruleId: 'PREG_FETAL_CAUTION',
+      });
+    }
+  }
+
+  if (safetyCtx.isBreastfeeding) {
+    const lactationAvoid = dedupe([
+      ...byClass(
+        'dmard_mtx',
+        'retinoid_teratogen',
+        'mood_stabilizer_lithium',
+        'antiarrhythmic',
+        'opioid_serotonergic',
+        'fluoroquinolone',
+        'benzodiazepine',
+      ),
+      ...byTag('teratogen_x'),
+    ]);
+    if (lactationAvoid.length > 0) {
+      markFlag(lactationAvoid, 'Breastfeeding caution');
+      alerts.push({
+        id: 'alert-lactation-safety',
+        severity: 'major',
+        category: 'pregnancy_lactation',
+        title: `Breastfeeding Safety Warning: ${names(lactationAvoid)}`,
+        clinicalRationale: `${names(lactationAvoid)} passes into breast milk and can cause infant sedation, breathing risk (Tramadol), thyroid/cardiac effects (Amiodarone), or infant toxicity.`,
+        recommendedAction:
+          'Consult your OB-GYN or pediatrician before nursing while taking these medications so they can select a lactation-compatible alternative.',
+        involvedItems: involvedLabels(lactationAvoid),
+        ruleId: 'LACTATION_SAFETY_CAUTION',
+      });
+    }
+  }
+
+  // =========================================================================
+  // 8. DRUG ALLERGY & CROSS-REACTIVITY GUARDRAILS
+  // =========================================================================
+  const allergies = new Set<DrugAllergyClass>(safetyCtx.allergies || []);
+
+  if (allergies.has('penicillin')) {
+    const penicillins = byClass('penicillin_antibiotic');
+    if (penicillins.length > 0) {
+      markFlag(penicillins, 'ALLERGY MATCH: Penicillin');
+      alerts.push({
+        id: 'alert-allergy-penicillin-direct',
+        severity: 'critical',
+        category: 'drug_allergy',
+        title: `DRUG ALLERGY ALERT: Penicillin Antibiotic Prescribed (${names(penicillins)})`,
+        clinicalRationale: `Your profile lists a Penicillin allergy and ${names(penicillins)} belongs directly to the penicillin family, risking hives, swelling, or life-threatening anaphylaxis.`,
+        recommendedAction:
+          'Do NOT take this antibiotic. Contact your doctor or pharmacist immediately for a non-penicillin alternative. If already taken with throat tightness, hives, or wheezing, call 998.',
+        involvedItems: involvedLabels(penicillins),
+        emergencyNumber: '998',
+        ruleId: 'ALLERGY_PENICILLIN_DIRECT',
+      });
+    }
+
+    const cephalosporins = byClass('cephalosporin');
+    if (cephalosporins.length > 0) {
+      markFlag(cephalosporins, 'Penicillin allergy cross-check');
+      alerts.push({
+        id: 'alert-allergy-penicillin-ceph-cross',
+        severity: 'major',
+        category: 'drug_allergy',
+        title: `Penicillin Allergy Cross-Reactivity Check: ${names(cephalosporins)}`,
+        clinicalRationale: `${names(cephalosporins)} is a beta-lactam cephalosporin. While many penicillin-allergic patients tolerate dissimilar side-chain cephalosporins, patients with severe anaphylaxis require explicit physician/pharmacist verification.`,
+        recommendedAction:
+          'Confirm your exact prior penicillin reaction with your doctor or pharmacist before taking this cephalosporin.',
+        involvedItems: involvedLabels(cephalosporins),
+        ruleId: 'ALLERGY_PENICILLIN_CEPH_CROSS',
+      });
+    }
+  }
+
+  if (allergies.has('sulfa')) {
+    const sulfaAbx = byClass('sulfonamide_antibiotic');
+    if (sulfaAbx.length > 0) {
+      markFlag(sulfaAbx, 'ALLERGY MATCH: Sulfa antibiotic');
+      alerts.push({
+        id: 'alert-allergy-sulfa-direct',
+        severity: 'critical',
+        category: 'drug_allergy',
+        title: `DRUG ALLERGY ALERT: Sulfonamide Antibiotic (${names(sulfaAbx)})`,
+        clinicalRationale: `Your profile lists a Sulfa allergy and ${names(sulfaAbx)} is a sulfonamide antibiotic carrying high risk of severe skin reaction or anaphylaxis.`,
+        recommendedAction:
+          'Do NOT take this medication. Contact your prescribing physician immediately for a non-sulfa antibiotic. Call 998 if rash, blistering, or breathing trouble develops.',
+        involvedItems: involvedLabels(sulfaAbx),
+        emergencyNumber: '998',
+        ruleId: 'ALLERGY_SULFA_DIRECT',
+      });
+    }
+
+    const sulfaNonAbx = dedupe([
+      ...byClass('loop_diuretic', 'thiazide_diuretic', 'sulfonylurea'),
+      ...entries.filter((e) => e.evaluated.genericName.toLowerCase().includes('celecoxib')),
+    ]);
+    if (sulfaNonAbx.length > 0) {
+      markFlag(sulfaNonAbx, 'Sulfa non-antibiotic advisory');
+      alerts.push({
+        id: 'alert-allergy-sulfa-cross',
+        severity: 'moderate',
+        category: 'drug_allergy',
+        title: `Sulfa Allergy Note (Low Cross-Reactivity): ${names(sulfaNonAbx)}`,
+        clinicalRationale: `${names(sulfaNonAbx)} contains a non-antibiotic sulfonamide group. Cross-reactivity with sulfa antibiotics is generally low, EXCEPT in patients with prior severe blistering reactions (SJS/TEN).`,
+        recommendedAction:
+          'Let your pharmacist know whether your sulfa allergy was mild rash or severe reaction before starting.',
+        involvedItems: involvedLabels(sulfaNonAbx),
+        ruleId: 'ALLERGY_SULFA_CROSS_ADVISORY',
+      });
+    }
+  }
+
+  if (allergies.has('nsaid') || allergies.has('aspirin')) {
+    const nsaidOrAspirin = dedupe([
+      ...byClass('nsaid'),
+      ...entries.filter((e) => e.evaluated.genericName.toLowerCase().includes('aspirin')),
+    ]);
+    if (nsaidOrAspirin.length > 0) {
+      markFlag(nsaidOrAspirin, 'ALLERGY MATCH: NSAID / Aspirin');
+      alerts.push({
+        id: 'alert-allergy-nsaid-aspirin',
+        severity: 'critical',
+        category: 'drug_allergy',
+        title: `DRUG ALLERGY ALERT: NSAID / Aspirin Sensitivity (${names(nsaidOrAspirin)})`,
+        clinicalRationale: `Your profile lists an NSAID/Aspirin allergy and ${names(nsaidOrAspirin)} inhibits COX-1/COX-2, risking bronchospasm, facial swelling, or severe allergic reaction.`,
+        recommendedAction:
+          'Do NOT take this medication without physician clearance. Ask about Paracetamol (Panadol) or non-NSAID alternatives. Call 998 if wheezing or swelling occurs.',
+        involvedItems: involvedLabels(nsaidOrAspirin),
+        emergencyNumber: '998',
+        ruleId: 'ALLERGY_NSAID_ASPIRIN',
+      });
+    }
+  }
+
+  if (allergies.has('macrolide')) {
+    const macrolides = byClass('macrolide', 'macrolide_cyp3a4_inhibitor');
+    if (macrolides.length > 0) {
+      markFlag(macrolides, 'ALLERGY MATCH: Macrolide');
+      alerts.push({
+        id: 'alert-allergy-macrolide',
+        severity: 'critical',
+        category: 'drug_allergy',
+        title: `DRUG ALLERGY ALERT: Macrolide Antibiotic (${names(macrolides)})`,
+        clinicalRationale: `Your profile lists a Macrolide allergy and ${names(macrolides)} belongs to the macrolide antibiotic class.`,
+        recommendedAction: 'Do NOT take this antibiotic; ask your prescribing physician for a safe alternative.',
+        involvedItems: involvedLabels(macrolides),
+        emergencyNumber: '998',
+        ruleId: 'ALLERGY_MACROLIDE',
+      });
+    }
+  }
+
+  if (allergies.has('fluoroquinolone')) {
+    const fqs = byClass('fluoroquinolone');
+    if (fqs.length > 0) {
+      markFlag(fqs, 'ALLERGY MATCH: Fluoroquinolone');
+      alerts.push({
+        id: 'alert-allergy-fluoroquinolone',
+        severity: 'critical',
+        category: 'drug_allergy',
+        title: `DRUG ALLERGY ALERT: Fluoroquinolone Antibiotic (${names(fqs)})`,
+        clinicalRationale: `Your profile lists a Fluoroquinolone allergy and ${names(fqs)} is in the fluoroquinolone class.`,
+        recommendedAction: 'Do NOT take this antibiotic; contact your doctor for an alternative class.',
+        involvedItems: involvedLabels(fqs),
+        emergencyNumber: '998',
+        ruleId: 'ALLERGY_FLUOROQUINOLONE',
+      });
+    }
+  }
+
+  if (allergies.has('statin')) {
+    const statinMatches = byTag('statin');
+    if (statinMatches.length > 0) {
+      markFlag(statinMatches, 'Statin intolerance/allergy noted');
+      alerts.push({
+        id: 'alert-allergy-statin',
+        severity: 'major',
+        category: 'drug_allergy',
+        title: `Statin Intolerance / Allergy Review: ${names(statinMatches)}`,
+        clinicalRationale: `Your profile flags a statin allergy or prior intolerance while ${names(statinMatches)} is listed on this prescription.`,
+        recommendedAction:
+          'Discuss prior statin muscle symptoms or allergic reactions with your doctor — non-statin options (e.g., Ezetimibe) or lower-dose alternatives may be safer.',
+        involvedItems: involvedLabels(statinMatches),
+        ruleId: 'ALLERGY_STATIN',
+      });
+    }
+  }
+
+  // =========================================================================
+  // 9. AGS BEERS CRITERIA GERIATRIC SAFETY GUARDRAILS (Adults >= 65y)
+  // =========================================================================
+  if (patientAge >= 65) {
+    // 9A: Benzodiazepines & Z-Drugs -> Falls, hip fracture, delirium
+    const sedatives = byClass('benzodiazepine', 'sedative_z_drug');
+    if (sedatives.length > 0) {
+      markFlag(sedatives, 'BEERS >=65y: Fall & confusion risk');
+      alerts.push({
+        id: 'alert-beers-sedatives',
+        severity: 'major',
+        category: 'geriatric_beers',
+        title: `Geriatric Safety (AGS Beers Criteria ≥65y): Sedative Fall Risk (${names(sedatives)})`,
+        clinicalRationale: `In adults aged 65 and older (${patientAge}y), ${names(sedatives)} significantly increases the risk of nighttime falls, hip fractures, memory impairment, and delirium.`,
+        recommendedAction:
+          'Review with your physician before tapering (never stop long-term benzodiazepines abruptly without medical supervision) and ask about safer non-drug sleep or anxiety strategies.',
+        involvedItems: involvedLabels(sedatives),
+        ruleId: 'BEERS_BENZO_ZD_FALLS',
+      });
+    }
+
+    // 9B: Glibenclamide (Glyburide) -> Prolonged severe hypoglycemia in older adults
+    const glyburide = entries.filter((e) =>
+      e.evaluated.genericName.toLowerCase().includes('glibenclamide'),
+    );
+    if (glyburide.length > 0) {
+      markFlag(glyburide, 'BEERS >=65y: Severe low blood sugar risk');
+      alerts.push({
+        id: 'alert-beers-glyburide',
+        severity: 'major',
+        category: 'geriatric_beers',
+        title: `Geriatric Safety (AGS Beers Criteria ≥65y): Avoid Glibenclamide (${names(glyburide)})`,
+        clinicalRationale: `In older adults (${patientAge}y), ${names(glyburide)} carries a high risk of prolonged, severe low blood sugar (hypoglycemia) compared to shorter-acting or safer diabetes options.`,
+        recommendedAction:
+          'Ask your diabetes physician whether a safer older-adult option (such as DPP-4 inhibitor, SGLT2 inhibitor, or low-dose Gliclazide MR) is more appropriate.',
+        involvedItems: involvedLabels(glyburide),
+        ruleId: 'BEERS_GLYBURIDE_HYPO',
+      });
+    }
+
+    // 9C: Systemic NSAIDs in >= 65y -> GI bleeding, ulcer, and AKI risk (if not already covered by Triple Whammy)
+    const geriatricNsaids = byClass('nsaid');
+    const alreadyHasNsaidMajorAlert = alerts.some(
+      (a) => a.ruleId === 'RX_TRIPLE_WHAMMY' || a.ruleId === 'CROSS_NSAID_RENAL' || a.ruleId === 'ALLERGY_NSAID_ASPIRIN',
+    );
+    if (geriatricNsaids.length > 0 && !alreadyHasNsaidMajorAlert) {
+      markFlag(geriatricNsaids, 'BEERS >=65y: GI bleed & kidney risk');
+      alerts.push({
+        id: 'alert-beers-nsaid',
+        severity: 'major',
+        category: 'geriatric_beers',
+        title: `Geriatric Safety (AGS Beers Criteria ≥65y): Systemic NSAID Risk (${names(geriatricNsaids)})`,
+        clinicalRationale: `In adults aged 65+ (${patientAge}y), regular systemic NSAIDs (${names(geriatricNsaids)}) elevate the risk of stomach bleeding, peptic ulcers, blood pressure spikes, and kidney injury.`,
+        recommendedAction:
+          'Ask your doctor if topical relief, Paracetamol, or adding stomach protection (PPI) is safer if pain therapy is required.',
+        involvedItems: involvedLabels(geriatricNsaids),
+        ruleId: 'BEERS_NSAID_GI_RENAL',
       });
     }
   }
