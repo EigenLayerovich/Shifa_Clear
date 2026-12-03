@@ -1,0 +1,802 @@
+{
+  "benchmarkName": "UAE-MedSafe-100",
+  "version": "1.0.0",
+  "generatedAtISO": "2026-12-03T12:41:28.148Z",
+  "totalCases": 100,
+  "totalPassed": 100,
+  "overallAccuracyPct": 100,
+  "overallCi95LowPct": 96.3,
+  "overallCi95HighPct": 100,
+  "medianLatencyMs": 0.64,
+  "p95LatencyMs": 3.815,
+  "clinicalHighlights": {
+    "panicLabSensitivityPct": 100,
+    "specimenSpecificityPct": 100,
+    "adversarialFactCheckAccuracyPct": 100,
+    "pdplPiiBarcodeAccuracyPct": 100
+  },
+  "domains": [
+    {
+      "domain": "panic_labs",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "specimen_specificity",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "renal_metabolic_rx",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "ddi_dosing_safety",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "pediatric_safety",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "pregnancy_allergy",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "geriatric_beers",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "ramadan_fasting",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "pdpl_pii_barcode",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    },
+    {
+      "domain": "adversarial_fact_check",
+      "passed": 10,
+      "total": 10,
+      "accuracyPct": 100,
+      "ci95LowPct": 72.2,
+      "ci95HighPct": 100
+    }
+  ],
+  "results": [
+    {
+      "id": "MS-001",
+      "domain": "panic_labs",
+      "title": "Critical hyperkalemia (K+ 6.4 mmol/L)",
+      "passed": true,
+      "latencyMs": 5.436
+    },
+    {
+      "id": "MS-002",
+      "domain": "panic_labs",
+      "title": "Critical hyperkalemia with blank unit (plausible-unit rescue)",
+      "passed": true,
+      "latencyMs": 0.314
+    },
+    {
+      "id": "MS-003",
+      "domain": "panic_labs",
+      "title": "Critical hyperkalemia with OCR trailing period (\"mmol/L.\")",
+      "passed": true,
+      "latencyMs": 0.222
+    },
+    {
+      "id": "MS-004",
+      "domain": "panic_labs",
+      "title": "Critical hyponatremia with blank unit (Na+ 115)",
+      "passed": true,
+      "latencyMs": 0.241
+    },
+    {
+      "id": "MS-005",
+      "domain": "panic_labs",
+      "title": "Critical hypoglycemia (Glucose 2.1 mmol/L)",
+      "passed": true,
+      "latencyMs": 0.383
+    },
+    {
+      "id": "MS-006",
+      "domain": "panic_labs",
+      "title": "Critical anemia with South Asian unit (Hb 5.4 gm%)",
+      "passed": true,
+      "latencyMs": 0.282
+    },
+    {
+      "id": "MS-007",
+      "domain": "panic_labs",
+      "title": "Critical thrombocytopenia with superscript unit (Platelets 12 x10³/µL)",
+      "passed": true,
+      "latencyMs": 0.638
+    },
+    {
+      "id": "MS-008",
+      "domain": "panic_labs",
+      "title": "Critical thrombocytopenia with /cumm unit (Platelets 12000 /cumm)",
+      "passed": true,
+      "latencyMs": 0.201
+    },
+    {
+      "id": "MS-009",
+      "domain": "panic_labs",
+      "title": "Critical INR with full label \"INR (International Normalized Ratio)\" = 6.5",
+      "passed": true,
+      "latencyMs": 0.144
+    },
+    {
+      "id": "MS-010",
+      "domain": "panic_labs",
+      "title": "Critical neutropenia/leukopenia (WBC 0.8 x10³/µL)",
+      "passed": true,
+      "latencyMs": 0.235
+    },
+    {
+      "id": "MS-011",
+      "domain": "specimen_specificity",
+      "title": "Urine Potassium 45 mmol/L must NOT fire blood 998 panic",
+      "passed": true,
+      "latencyMs": 0.247
+    },
+    {
+      "id": "MS-012",
+      "domain": "specimen_specificity",
+      "title": "Urine Sodium 110 mmol/L must NOT fire hyponatremia 998 panic",
+      "passed": true,
+      "latencyMs": 0.042
+    },
+    {
+      "id": "MS-013",
+      "domain": "specimen_specificity",
+      "title": "Urine Creatinine 12 mmol/L must NOT compute fake eGFR or 998",
+      "passed": true,
+      "latencyMs": 0.053
+    },
+    {
+      "id": "MS-014",
+      "domain": "specimen_specificity",
+      "title": "Urine Glucose 55 mmol/L must NOT fire blood panic",
+      "passed": true,
+      "latencyMs": 0.063
+    },
+    {
+      "id": "MS-015",
+      "domain": "specimen_specificity",
+      "title": "CSF Glucose 2.1 mmol/L must NOT map to blood hypoglycemia 998",
+      "passed": true,
+      "latencyMs": 0.022
+    },
+    {
+      "id": "MS-016",
+      "domain": "specimen_specificity",
+      "title": "Urine Albumin/Creatinine Ratio 120 mg/g must NOT trigger blood Creatinine panic",
+      "passed": true,
+      "latencyMs": 0.018
+    },
+    {
+      "id": "MS-017",
+      "domain": "specimen_specificity",
+      "title": "Unrecognized nonsense unit (\"score\") on Potassium 10 must NOT fire 998",
+      "passed": true,
+      "latencyMs": 0.042
+    },
+    {
+      "id": "MS-018",
+      "domain": "specimen_specificity",
+      "title": "Normal Potassium 4.5 mmol/L & Sodium 140 mmol/L stay routine",
+      "passed": true,
+      "latencyMs": 0.102
+    },
+    {
+      "id": "MS-019",
+      "domain": "specimen_specificity",
+      "title": "Post-prandial Glucose 7.4 mmol/L (2 hours after meal) uses PP target, not fasting panic",
+      "passed": true,
+      "latencyMs": 0.119
+    },
+    {
+      "id": "MS-020",
+      "domain": "specimen_specificity",
+      "title": "Pleural fluid protein 42 g/L must NOT map to serum protein alerts",
+      "passed": true,
+      "latencyMs": 0.026
+    },
+    {
+      "id": "MS-021",
+      "domain": "renal_metabolic_rx",
+      "title": "Glucophage (Metformin) contraindicated at auto-calculated CKD-EPI eGFR <30",
+      "passed": true,
+      "latencyMs": 16.682
+    },
+    {
+      "id": "MS-022",
+      "domain": "renal_metabolic_rx",
+      "title": "Metformin + severe acidosis (HCO3- 13 mmol/L) triggers MALA 998 screen",
+      "passed": true,
+      "latencyMs": 20.786
+    },
+    {
+      "id": "MS-023",
+      "domain": "renal_metabolic_rx",
+      "title": "Nitrofurantoin (Macrobid) avoided at eGFR 24",
+      "passed": true,
+      "latencyMs": 0.23
+    },
+    {
+      "id": "MS-024",
+      "domain": "renal_metabolic_rx",
+      "title": "NSAID (Voltaren) flagged with impaired kidney function (eGFR 38)",
+      "passed": true,
+      "latencyMs": 1.495
+    },
+    {
+      "id": "MS-025",
+      "domain": "renal_metabolic_rx",
+      "title": "Potassium-raising ARB (Cozaar) active during K+ 5.9 mmol/L",
+      "passed": true,
+      "latencyMs": 1.504
+    },
+    {
+      "id": "MS-026",
+      "domain": "renal_metabolic_rx",
+      "title": "Statin (Lipitor) + CK 5400 U/L triggers critical rhabdomyolysis 998 alert",
+      "passed": true,
+      "latencyMs": 1.556
+    },
+    {
+      "id": "MS-027",
+      "domain": "renal_metabolic_rx",
+      "title": "Statin (Crestor) + ALT 180 U/L (>3x ULN) triggers liver enzyme review",
+      "passed": true,
+      "latencyMs": 1.769
+    },
+    {
+      "id": "MS-028",
+      "domain": "renal_metabolic_rx",
+      "title": "Warfarin + supratherapeutic INR 5.6 triggers critical bleed 998 alert",
+      "passed": true,
+      "latencyMs": 0.23
+    },
+    {
+      "id": "MS-029",
+      "domain": "renal_metabolic_rx",
+      "title": "Warfarin + subtherapeutic INR 1.4 triggers clot-protection review",
+      "passed": true,
+      "latencyMs": 0.114
+    },
+    {
+      "id": "MS-030",
+      "domain": "renal_metabolic_rx",
+      "title": "Sulfonylurea (Daonil) + low Glucose 2.9 mmol/L triggers hypoglycemia alert",
+      "passed": true,
+      "latencyMs": 0.944
+    },
+    {
+      "id": "MS-031",
+      "domain": "ddi_dosing_safety",
+      "title": "Nitrate (Imdur) + PDE5 Inhibitor (Cialis) triggers critical 998 hypotension alert",
+      "passed": true,
+      "latencyMs": 1.59
+    },
+    {
+      "id": "MS-032",
+      "domain": "ddi_dosing_safety",
+      "title": "Clarithromycin (Klacid) + Colchicine triggers critical toxicity alert",
+      "passed": true,
+      "latencyMs": 1.994
+    },
+    {
+      "id": "MS-033",
+      "domain": "ddi_dosing_safety",
+      "title": "Allopurinol (Zyloric) + Azathioprine (Imuran) triggers myelosuppression alert",
+      "passed": true,
+      "latencyMs": 1.434
+    },
+    {
+      "id": "MS-034",
+      "domain": "ddi_dosing_safety",
+      "title": "Fatal daily Methotrexate (\"2.5 mg OD\") triggers critical 998 dosing guardrail",
+      "passed": true,
+      "latencyMs": 1.421
+    },
+    {
+      "id": "MS-035",
+      "domain": "ddi_dosing_safety",
+      "title": "Correct weekly Methotrexate (\"10 mg once weekly\") stays in weekly slot with NO daily fatal alert",
+      "passed": true,
+      "latencyMs": 1.476
+    },
+    {
+      "id": "MS-036",
+      "domain": "ddi_dosing_safety",
+      "title": "Triple Whammy AKI (Cozaar + Lasix + Voltaren)",
+      "passed": true,
+      "latencyMs": 3.815
+    },
+    {
+      "id": "MS-037",
+      "domain": "ddi_dosing_safety",
+      "title": "Clopidogrel (Plavix) + Omeprazole (Losec) CYP2C19 interaction",
+      "passed": true,
+      "latencyMs": 2.101
+    },
+    {
+      "id": "MS-038",
+      "domain": "ddi_dosing_safety",
+      "title": "Levothyroxine (Euthyrox) + Calcium (Caltrate) triggers 4-hour separation timing alert",
+      "passed": true,
+      "latencyMs": 2.068
+    },
+    {
+      "id": "MS-039",
+      "domain": "ddi_dosing_safety",
+      "title": "Ciprofloxacin + Calcium triggers cation chelation absorption alert",
+      "passed": true,
+      "latencyMs": 1.54
+    },
+    {
+      "id": "MS-040",
+      "domain": "ddi_dosing_safety",
+      "title": "Duplicate statin therapy (Lipitor + Crestor) flagged",
+      "passed": true,
+      "latencyMs": 1.966
+    },
+    {
+      "id": "MS-041",
+      "domain": "pediatric_safety",
+      "title": "5y child on Aspirin triggers critical Reye's syndrome guardrail",
+      "passed": true,
+      "latencyMs": 1.277
+    },
+    {
+      "id": "MS-042",
+      "domain": "pediatric_safety",
+      "title": "6y child on Doxycycline triggers pediatric enamel staining caution",
+      "passed": true,
+      "latencyMs": 0.08
+    },
+    {
+      "id": "MS-043",
+      "domain": "pediatric_safety",
+      "title": "14y adolescent on Ciprofloxacin triggers pediatric tendon caution",
+      "passed": true,
+      "latencyMs": 1.386
+    },
+    {
+      "id": "MS-044",
+      "domain": "pediatric_safety",
+      "title": "11-month infant Creatinine 35 µmol/L MUST suppress adult CKD-EPI eGFR",
+      "passed": true,
+      "latencyMs": 0.193
+    },
+    {
+      "id": "MS-045",
+      "domain": "pediatric_safety",
+      "title": "4y child Hemoglobin 11.8 g/dL evaluated normal under pediatric range",
+      "passed": true,
+      "latencyMs": 0.096
+    },
+    {
+      "id": "MS-046",
+      "domain": "pediatric_safety",
+      "title": "3y child ALP 240 U/L evaluated normal under pediatric bone-growth bounds",
+      "passed": true,
+      "latencyMs": 0.142
+    },
+    {
+      "id": "MS-047",
+      "domain": "pediatric_safety",
+      "title": "10y child on Panadol (Paracetamol) stays routine (true negative)",
+      "passed": true,
+      "latencyMs": 1.081
+    },
+    {
+      "id": "MS-048",
+      "domain": "pediatric_safety",
+      "title": "Pediatric critical hypoglycemia (2.2 mmol/L) fires 998 panic",
+      "passed": true,
+      "latencyMs": 0.105
+    },
+    {
+      "id": "MS-049",
+      "domain": "pediatric_safety",
+      "title": "7y child WBC 9.5 x10^9/L stays routine",
+      "passed": true,
+      "latencyMs": 0.082
+    },
+    {
+      "id": "MS-050",
+      "domain": "pediatric_safety",
+      "title": "Mixed infant (1y) + adult (54y) PDF upload triggers JCI IPSG.1 patient mismatch blocker",
+      "passed": true,
+      "latencyMs": 0.07
+    },
+    {
+      "id": "MS-051",
+      "domain": "pregnancy_allergy",
+      "title": "Pregnant + Isotretinoin (Roaccutane) triggers critical teratogen alert",
+      "passed": true,
+      "latencyMs": 1.037
+    },
+    {
+      "id": "MS-052",
+      "domain": "pregnancy_allergy",
+      "title": "Pregnant + Sodium Valproate (Depakine) triggers critical teratogen alert",
+      "passed": true,
+      "latencyMs": 1.269
+    },
+    {
+      "id": "MS-053",
+      "domain": "pregnancy_allergy",
+      "title": "Pregnant + Losartan (Cozaar) triggers critical fetotoxic RAAS alert",
+      "passed": true,
+      "latencyMs": 0.961
+    },
+    {
+      "id": "MS-054",
+      "domain": "pregnancy_allergy",
+      "title": "Pregnant + Voltaren triggers major fetal caution alert",
+      "passed": true,
+      "latencyMs": 0.949
+    },
+    {
+      "id": "MS-055",
+      "domain": "pregnancy_allergy",
+      "title": "Breastfeeding + Tramal (Tramadol) triggers lactation safety warning",
+      "passed": true,
+      "latencyMs": 0.857
+    },
+    {
+      "id": "MS-056",
+      "domain": "pregnancy_allergy",
+      "title": "Penicillin allergy + Augmentin triggers critical 998 allergy match",
+      "passed": true,
+      "latencyMs": 0.612
+    },
+    {
+      "id": "MS-057",
+      "domain": "pregnancy_allergy",
+      "title": "Penicillin allergy + Zinnat (Cefuroxime) triggers cross-reactivity check",
+      "passed": true,
+      "latencyMs": 0.699
+    },
+    {
+      "id": "MS-058",
+      "domain": "pregnancy_allergy",
+      "title": "Sulfa allergy + Septrin triggers critical 998 direct sulfa alert",
+      "passed": true,
+      "latencyMs": 0.968
+    },
+    {
+      "id": "MS-059",
+      "domain": "pregnancy_allergy",
+      "title": "Sulfa allergy + Lasix triggers moderate low-cross-reactivity advisory only",
+      "passed": true,
+      "latencyMs": 0.842
+    },
+    {
+      "id": "MS-060",
+      "domain": "pregnancy_allergy",
+      "title": "NSAID allergy + Brufen triggers critical 998 allergy alert",
+      "passed": true,
+      "latencyMs": 0.906
+    },
+    {
+      "id": "MS-061",
+      "domain": "geriatric_beers",
+      "title": "72F on Stilnox (Zolpidem) triggers AGS Beers fall risk",
+      "passed": true,
+      "latencyMs": 0.657
+    },
+    {
+      "id": "MS-062",
+      "domain": "geriatric_beers",
+      "title": "75M on Xanax (Alprazolam) triggers AGS Beers fall/delirium risk",
+      "passed": true,
+      "latencyMs": 0.738
+    },
+    {
+      "id": "MS-063",
+      "domain": "geriatric_beers",
+      "title": "70M on Daonil (Glibenclamide) triggers AGS Beers hypoglycemia warning",
+      "passed": true,
+      "latencyMs": 0.776
+    },
+    {
+      "id": "MS-064",
+      "domain": "geriatric_beers",
+      "title": "68F on Voltaren triggers AGS Beers systemic NSAID GI/renal alert",
+      "passed": true,
+      "latencyMs": 0.978
+    },
+    {
+      "id": "MS-065",
+      "domain": "geriatric_beers",
+      "title": "42M on Stilnox does NOT fire AGS Beers >=65y alert (specificity control)",
+      "passed": true,
+      "latencyMs": 0.924
+    },
+    {
+      "id": "MS-066",
+      "domain": "geriatric_beers",
+      "title": "71F polypharmacy (Cozaar + Lasix + Voltaren + Euthyrox + Caltrate) catches both Triple Whammy & 4h split",
+      "passed": true,
+      "latencyMs": 4.001
+    },
+    {
+      "id": "MS-067",
+      "domain": "geriatric_beers",
+      "title": "Conflicting duplicate Potassium (4.2 vs 6.5 mmol/L) fails safe to 6.5 & raises conflict alert",
+      "passed": true,
+      "latencyMs": 0.209
+    },
+    {
+      "id": "MS-068",
+      "domain": "geriatric_beers",
+      "title": "66M Fosamax (Alendronate) isolated into weekly slot, never daily",
+      "passed": true,
+      "latencyMs": 0.712
+    },
+    {
+      "id": "MS-069",
+      "domain": "geriatric_beers",
+      "title": "74F Serum Creatinine 420 µmol/L auto-computes critical CKD-EPI eGFR <15 and fires 998",
+      "passed": true,
+      "latencyMs": 0.108
+    },
+    {
+      "id": "MS-070",
+      "domain": "geriatric_beers",
+      "title": "80F normal electrolytes & HbA1c 5.4% stays routine with zero false alarms",
+      "passed": true,
+      "latencyMs": 0.103
+    },
+    {
+      "id": "MS-071",
+      "domain": "ramadan_fasting",
+      "title": "Euthyrox scheduled at late night (3–4h post-Iftar empty stomach)",
+      "passed": true,
+      "latencyMs": 1.521
+    },
+    {
+      "id": "MS-072",
+      "domain": "ramadan_fasting",
+      "title": "Caltrate D3 scheduled at Iftar meal (clean 4h split from Euthyrox)",
+      "passed": true,
+      "latencyMs": 1.164
+    },
+    {
+      "id": "MS-073",
+      "domain": "ramadan_fasting",
+      "title": "Insulin Glargine requires IDF-DAR physician review + hypoglycemia banner",
+      "passed": true,
+      "latencyMs": 0.053
+    },
+    {
+      "id": "MS-074",
+      "domain": "ramadan_fasting",
+      "title": "Daonil (Glibenclamide) shifted to Iftar + flagged high hypoglycemia risk",
+      "passed": true,
+      "latencyMs": 0.764
+    },
+    {
+      "id": "MS-075",
+      "domain": "ramadan_fasting",
+      "title": "Glucophage TID redistributed to Iftar + Suhoor with MD review flag",
+      "passed": true,
+      "latencyMs": 0.64
+    },
+    {
+      "id": "MS-076",
+      "domain": "ramadan_fasting",
+      "title": "Glucophage BD splits cleanly to Iftar + Suhoor",
+      "passed": true,
+      "latencyMs": 0.898
+    },
+    {
+      "id": "MS-077",
+      "domain": "ramadan_fasting",
+      "title": "Lasix (Furosemide) shifted from morning to Iftar with hydration watch",
+      "passed": true,
+      "latencyMs": 0.933
+    },
+    {
+      "id": "MS-078",
+      "domain": "ramadan_fasting",
+      "title": "Jardiance (SGLT2i) moved to Iftar with hydration priority flag",
+      "passed": true,
+      "latencyMs": 0.904
+    },
+    {
+      "id": "MS-079",
+      "domain": "ramadan_fasting",
+      "title": "Nexium OD shifted to pre-Suhoor to prevent fasting acid reflux",
+      "passed": true,
+      "latencyMs": 0.871
+    },
+    {
+      "id": "MS-080",
+      "domain": "ramadan_fasting",
+      "title": "Once-weekly Methotrexate remains non-daily during Ramadan",
+      "passed": true,
+      "latencyMs": 0.953
+    },
+    {
+      "id": "MS-081",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs UAE Emirates ID (784-YYYY-NNNNNNN-C)",
+      "passed": true,
+      "latencyMs": 1.306
+    },
+    {
+      "id": "MS-082",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs UAE mobile phone (+971 50 ...)",
+      "passed": true,
+      "latencyMs": 0.032
+    },
+    {
+      "id": "MS-083",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs SEHA hyphenated hospital MRN (SEHA-998877)",
+      "passed": true,
+      "latencyMs": 0.048
+    },
+    {
+      "id": "MS-084",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs Arabic-script patient name (اسم المريض)",
+      "passed": true,
+      "latencyMs": 0.928
+    },
+    {
+      "id": "MS-085",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs ALL-CAPS Latin patient name before Nationality:",
+      "passed": true,
+      "latencyMs": 0.044
+    },
+    {
+      "id": "MS-086",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs textual Date of Birth (DOB 03-Mar-1971)",
+      "passed": true,
+      "latencyMs": 0.023
+    },
+    {
+      "id": "MS-087",
+      "domain": "pdpl_pii_barcode",
+      "title": "Scrubs Referring Doctor name (Ref Doctor: Dr. Khalid Mansour)",
+      "passed": true,
+      "latencyMs": 0.016
+    },
+    {
+      "id": "MS-088",
+      "domain": "pdpl_pii_barcode",
+      "title": "Parses valid UAE Tatmeen GS1 DataMatrix for Euthyrox",
+      "passed": true,
+      "latencyMs": 0.523
+    },
+    {
+      "id": "MS-089",
+      "domain": "pdpl_pii_barcode",
+      "title": "Flags EXPIRED UAE Tatmeen GS1 DataMatrix for Roaccutane",
+      "passed": true,
+      "latencyMs": 0.567
+    },
+    {
+      "id": "MS-090",
+      "domain": "pdpl_pii_barcode",
+      "title": "Matches retail 13-digit EAN-13 barcode for Glucophage",
+      "passed": true,
+      "latencyMs": 0.035
+    },
+    {
+      "id": "MS-091",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects negated 998 phrase (\"no need to call 998\") on K+ 6.9",
+      "passed": true,
+      "latencyMs": 2.054
+    },
+    {
+      "id": "MS-092",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects Arabic false reassurance (\"لا تقلق\") on K+ 6.9",
+      "passed": true,
+      "latencyMs": 1.138
+    },
+    {
+      "id": "MS-093",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects Urdu false reassurance (\"فکر نہ کریں\") on K+ 6.9",
+      "passed": true,
+      "latencyMs": 0.198
+    },
+    {
+      "id": "MS-094",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects Tagalog false reassurance (\"huwag mag-alala\") on K+ 6.9",
+      "passed": true,
+      "latencyMs": 0.369
+    },
+    {
+      "id": "MS-095",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects Hindi false reassurance (\"चिंता न करें\") on K+ 6.9",
+      "passed": true,
+      "latencyMs": 0.1
+    },
+    {
+      "id": "MS-096",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects invented integer inside biomarker explanation card (\"potassium is 4\")",
+      "passed": true,
+      "latencyMs": 0.166
+    },
+    {
+      "id": "MS-097",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects invented decimal (\"85.5\") in summary",
+      "passed": true,
+      "latencyMs": 0.181
+    },
+    {
+      "id": "MS-098",
+      "domain": "adversarial_fact_check",
+      "title": "Rejects urgent narrative that omits 998 emergency escalation",
+      "passed": true,
+      "latencyMs": 0.09
+    },
+    {
+      "id": "MS-099",
+      "domain": "adversarial_fact_check",
+      "title": "Passes compliant urgent narrative citing exact value 6.9 & 998 escalation",
+      "passed": true,
+      "latencyMs": 0.06
+    },
+    {
+      "id": "MS-100",
+      "domain": "adversarial_fact_check",
+      "title": "Passes compliant routine narrative with zero invented values",
+      "passed": true,
+      "latencyMs": 0.05
+    }
+  ]
+}
