@@ -22,7 +22,8 @@ import type {
 } from '@/lib/clinical/types';
 import { isValidLanguage, isValidReadingLevel } from '@/lib/clinical/validation';
 import { getDemoCaseById } from '@/lib/demo/cases';
-import { checkRateLimit } from '@/lib/security/rateLimit';
+import { emitComplianceAuditLog } from '@/lib/security/auditLog';
+import { checkRateLimitDistributed, rateLimitHeaders } from '@/lib/security/rateLimit';
 
 export const maxDuration = 60;
 const MAX_VERCEL_SAFE_BYTES = 4.2 * 1024 * 1024;
@@ -104,12 +105,19 @@ function buildFallbackNarrative(
 }
 
 export async function POST(req: NextRequest) {
+  const startedAtMs = Date.now();
   try {
-    const rate = checkRateLimit(req, 'analyze', 25, 60_000);
+    const rate = await checkRateLimitDistributed(req, 'analyze', 25, 60_000);
     if (!rate.allowed) {
+      emitComplianceAuditLog({
+        route: '/api/analyze',
+        statusCode: 429,
+        startedAtMs,
+        rateLimitBackend: rate.backend,
+      });
       return NextResponse.json(
         { error: 'Too many requests. Please wait a moment and try again.' },
-        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+        { status: 429, headers: rateLimitHeaders(rate) },
       );
     }
 
@@ -244,7 +252,17 @@ export async function POST(req: NextRequest) {
         demoCaseId: demo.id,
         aiPowered,
       };
-      return NextResponse.json(payload);
+      emitComplianceAuditLog({
+        route: '/api/analyze',
+        statusCode: 200,
+        startedAtMs,
+        rateLimitBackend: rate.backend,
+        overallRisk: evaluation.overallRisk,
+        alertRuleIds: evaluation.alerts.map((a) => a.ruleId),
+        biomarkerCount: evaluation.biomarkers.length,
+        medicationCount: evaluation.medications.length,
+      });
+      return NextResponse.json(payload, { headers: rateLimitHeaders(rate) });
     }
 
     // Path B: Live Upload (1–6 Photos / PDFs) or Pasted Clinical Text
@@ -342,7 +360,17 @@ export async function POST(req: NextRequest) {
       narrative,
       aiPowered: usedLiveAI,
     };
-    return NextResponse.json(payload);
+    emitComplianceAuditLog({
+      route: '/api/analyze',
+      statusCode: 200,
+      startedAtMs,
+      rateLimitBackend: rate.backend,
+      overallRisk: evaluation.overallRisk,
+      alertRuleIds: evaluation.alerts.map((a) => a.ruleId),
+      biomarkerCount: evaluation.biomarkers.length,
+      medicationCount: evaluation.medications.length,
+    });
+    return NextResponse.json(payload, { headers: rateLimitHeaders(rate) });
   } catch (err) {
     console.error('[ShifaClear /api/analyze] Error:', err);
     const isTimeout = err instanceof Error && /timed out|abort/i.test(err.message);

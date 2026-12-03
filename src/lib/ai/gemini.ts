@@ -84,13 +84,59 @@ async function runWithModelFallback<T>(
   throw lastError instanceof Error ? lastError : new Error('All Gemini models are temporarily unavailable.');
 }
 
+export interface AiResidencyInfo {
+  mode: 'vertex_ai_regional' | 'google_ai_studio';
+  region: string;
+  zeroDataRetentionReady: boolean;
+}
+
+/**
+ * Reports active AI execution residency for UAE PDPL / Abu Dhabi ADHICS compliance visibility.
+ * Enable regional Vertex AI (e.g. GCC `me-central1`) via `GOOGLE_GENAI_USE_VERTEXAI=true`,
+ * `GOOGLE_CLOUD_PROJECT=<project>`, and `GOOGLE_CLOUD_LOCATION=me-central1`.
+ */
+export function getAiResidencyInfo(): AiResidencyInfo {
+  const useVertex =
+    process.env.GOOGLE_GENAI_USE_VERTEXAI === 'true' && Boolean(process.env.GOOGLE_CLOUD_PROJECT?.trim());
+  if (useVertex) {
+    const region = process.env.GOOGLE_CLOUD_LOCATION?.trim() || 'me-central1';
+    return {
+      mode: 'vertex_ai_regional',
+      region,
+      zeroDataRetentionReady: true,
+    };
+  }
+  return {
+    mode: 'google_ai_studio',
+    region: 'global',
+    zeroDataRetentionReady: false,
+  };
+}
+
 export function resolveApiKey(overrideKey?: string | null): string | undefined {
   const trimmed = overrideKey?.trim();
   if (trimmed) return trimmed;
+  if (
+    process.env.GOOGLE_GENAI_USE_VERTEXAI === 'true' &&
+    process.env.GOOGLE_CLOUD_PROJECT?.trim()
+  ) {
+    return '__VERTEX_AI_ADC__';
+  }
   return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
 }
 
 function createClient(apiKey: string): GoogleGenAI {
+  if (
+    apiKey === '__VERTEX_AI_ADC__' &&
+    process.env.GOOGLE_GENAI_USE_VERTEXAI === 'true' &&
+    process.env.GOOGLE_CLOUD_PROJECT?.trim()
+  ) {
+    return new GoogleGenAI({
+      vertexai: true,
+      project: process.env.GOOGLE_CLOUD_PROJECT.trim(),
+      location: process.env.GOOGLE_CLOUD_LOCATION?.trim() || 'me-central1',
+    });
+  }
   return new GoogleGenAI({ apiKey });
 }
 
@@ -222,7 +268,6 @@ export async function identifyMedicationBoxWithGemini(params: {
     ai.interactions.create(
       {
         model,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         input: [
           {
             type: 'text',
@@ -233,6 +278,7 @@ export async function identifyMedicationBoxWithGemini(params: {
             data: params.base64Data,
             mime_type: params.mimeType,
           },
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ] as any,
         response_format: {
           type: 'text',
@@ -603,7 +649,6 @@ export async function synthesizeSpeechWithGemini(params: {
       client.interactions.create(
         {
           model: DEFAULT_TTS_MODEL,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           input: [
             {
               type: 'user_input',
@@ -620,11 +665,12 @@ export async function synthesizeSpeechWithGemini(params: {
                 },
               ],
             },
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
           ] as any,
           response_format: { type: 'audio' },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           generation_config: {
             speech_config: [{ voice: 'Kore' }],
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
           } as any,
         },
         { signal },

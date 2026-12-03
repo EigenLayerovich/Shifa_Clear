@@ -1095,6 +1095,12 @@ html[data-elder="true"] textarea {
   color: #18181b !important;
 }
 
+/* WCAG 2.2 AA minimum interactive tap-target floor (>= 24x24px) */
+button:not(.sr-only):not(.visually-hidden),
+a[href]:not(.sr-only):not(.visually-hidden) {
+  min-height: 28px;
+}
+
 /* Windows Forced Colors (High Contrast) accessibility support */
 @media (forced-colors: active) {
   .editorial-sheet {

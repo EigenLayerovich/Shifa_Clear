@@ -799,7 +799,7 @@ export function QuickDrugCheckerModal({
                 setOptionalCreatinine('');
                 setDrugQuery('');
               }}
-              className="text-xs font-bold text-slate-500 hover:text-slate-800"
+              className="inline-flex min-h-[36px] items-center rounded-lg px-2.5 text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
             >
               Clear list
             </button>

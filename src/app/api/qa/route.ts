@@ -8,7 +8,7 @@ import type {
   VerifiedClinicalEvaluation,
 } from '@/lib/clinical/types';
 import { isValidLanguage } from '@/lib/clinical/validation';
-import { checkRateLimit } from '@/lib/security/rateLimit';
+import { checkRateLimitDistributed, rateLimitHeaders } from '@/lib/security/rateLimit';
 
 function buildDeterministicQaFallback(
   question: string,
@@ -43,11 +43,11 @@ function buildDeterministicQaFallback(
 
 export async function POST(req: NextRequest) {
   try {
-    const rate = checkRateLimit(req, 'qa', 20, 60_000);
+    const rate = await checkRateLimitDistributed(req, 'qa', 20, 60_000);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Too many follow-up questions. Please wait a moment.' },
-        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+        { status: 429, headers: rateLimitHeaders(rate) },
       );
     }
 

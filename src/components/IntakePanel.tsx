@@ -629,7 +629,7 @@ export function IntakePanel({
                   <button
                     type="button"
                     onClick={() => setQueuedFiles([])}
-                    className="text-xs font-medium text-[#57534E] hover:text-rose-700"
+                    className="inline-flex min-h-[32px] items-center rounded-lg px-2 text-xs font-medium text-[#57534E] hover:bg-rose-50 hover:text-rose-700"
                   >
                     Clear all
                   </button>
@@ -746,7 +746,7 @@ export function IntakePanel({
                     'Patient Name: Ahmed Al-Mansoori, Emirates ID: 784-1972-1234567-8, Phone: +971 50 123 4567\nSEHA Lab Result: HbA1c 7.6%, Fasting Glucose 156 mg/dL, LDL 4.1 mmol/L, Potassium 5.8 mmol/L, Creatinine 148 umol/L, eGFR 44 mL/min. Medications: Cozaar 50mg OD, Lasix 40mg OD, Voltaren 50mg BD, Glucophage 1000mg BD.',
                   )
                 }
-                className="text-xs font-semibold text-[#0D5C56] underline decoration-[#0D5C56]/30 underline-offset-4 hover:text-[#094742]"
+                className="inline-flex min-h-[36px] items-center rounded-lg px-2 text-xs font-semibold text-[#0D5C56] underline decoration-[#0D5C56]/30 underline-offset-4 hover:bg-[#F2F7F5] hover:text-[#094742]"
               >
                 Insert realistic mixed UAE lab + Rx snippet (tests PII masking!)
               </button>

@@ -142,6 +142,7 @@ export function QrSettingsModal({
               Try ShifaClear on Your Phone
             </p>
             {qrDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={qrDataUrl}
                 alt="QR code to open ShifaClear live demo on a mobile phone"

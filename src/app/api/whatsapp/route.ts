@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { BiologicalSex, SupportedLanguage } from '@/lib/clinical/types';
 import { isValidLanguage } from '@/lib/clinical/validation';
-import { checkRateLimit } from '@/lib/security/rateLimit';
+import { checkRateLimitDistributed, rateLimitHeaders } from '@/lib/security/rateLimit';
 import { buildWhatsappCaregiverReply } from '@/lib/whatsapp/caregiverFormatter';
 
 /**
@@ -31,11 +31,11 @@ export async function GET(req: NextRequest) {
  * Supports both Meta WhatsApp Cloud API webhook envelopes and direct caregiver JSON payloads.
  */
 export async function POST(req: NextRequest) {
-  const rate = checkRateLimit(req, 'whatsapp', 30, 60_000);
+  const rate = await checkRateLimitDistributed(req, 'whatsapp', 30, 60_000);
   if (!rate.allowed) {
     return NextResponse.json(
       { error: 'Too many WhatsApp webhook requests.' },
-      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+      { status: 429, headers: rateLimitHeaders(rate) },
     );
   }
 

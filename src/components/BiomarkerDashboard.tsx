@@ -303,7 +303,7 @@ export function BiomarkerDashboard({
                             setWhatIfSiValues((prev) => ({ ...prev, [bio.id]: bio.siValue }));
                           }
                         }}
-                        className={`no-print inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-extrabold transition ${
+                        className={`no-print inline-flex min-h-[32px] items-center gap-1 rounded-md px-2.5 text-[11px] font-extrabold transition ${
                           isSimActive
                             ? 'bg-indigo-700 text-white'
                             : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-800'
@@ -351,7 +351,7 @@ export function BiomarkerDashboard({
                         onClick={() =>
                           setWhatIfSiValues((prev) => ({ ...prev, [bio.id]: bio.siValue }))
                         }
-                        className="inline-flex items-center gap-1 font-bold text-indigo-700 hover:text-indigo-950"
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 font-bold text-indigo-700 hover:bg-indigo-100/70 hover:text-indigo-950"
                       >
                         <RotateCcw className="h-3 w-3" aria-hidden="true" />
                         <span>
@@ -421,7 +421,7 @@ export function BiomarkerDashboard({
                       type="button"
                       aria-expanded={isExpanded}
                       onClick={() => toggleCard(bio.id)}
-                      className="no-print mb-1.5 inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-900"
+                      className="no-print mb-1.5 inline-flex min-h-[32px] items-center gap-1 rounded-lg px-1.5 text-xs font-bold text-teal-700 hover:bg-teal-50 hover:text-teal-900"
                     >
                       <span>{isExpanded ? 'Hide explanation' : 'Plain-language guide'}</span>
                       {isExpanded ? (
