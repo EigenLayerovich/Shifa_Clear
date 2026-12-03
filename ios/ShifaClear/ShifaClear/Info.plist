@@ -26,6 +26,8 @@
 	<string>ShifaClear uses your camera with Apple VisionKit to scan paper lab reports and medication boxes for instant multilingual explanation.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>ShifaClear accesses your selected photo to read lab results or prescription instructions.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

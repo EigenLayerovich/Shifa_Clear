@@ -8,6 +8,7 @@ import {
   Moon,
   MoonStar,
   Pill,
+  Printer,
   ShieldAlert,
   Sun,
   Sunset,
@@ -29,6 +30,7 @@ interface MedicationTimetableProps {
   elderMode: boolean;
   defaultRamadanMode?: boolean;
   onSpeakText: (text: string) => void;
+  onPrintFridgeTimetable?: (ramadanMode: boolean) => void;
 }
 
 const DAILY_SLOTS: Array<'morning' | 'afternoon' | 'evening' | 'bedtime'> = [
@@ -45,6 +47,7 @@ export function MedicationTimetable({
   elderMode,
   defaultRamadanMode = false,
   onSpeakText,
+  onPrintFridgeTimetable,
 }: MedicationTimetableProps) {
   const [ramadanMode, setRamadanMode] = useState(defaultRamadanMode);
   const ramadanPlan = useMemo(() => buildRamadanSchedule(medications), [medications]);
@@ -132,6 +135,16 @@ export function MedicationTimetable({
               <span>Ramadan Fasting</span>
             </button>
           </div>
+          {onPrintFridgeTimetable && (
+            <button
+              type="button"
+              onClick={() => onPrintFridgeTimetable(ramadanMode)}
+              className="no-print inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#DDD8CE] bg-white px-3 text-xs font-semibold text-[#18181B] shadow-2xs transition hover:border-[#0D5C56] hover:text-[#0D5C56]"
+            >
+              <Printer className="h-3.5 w-3.5 text-[#0D5C56]" aria-hidden="true" />
+              <span>Print Fridge Timetable</span>
+            </button>
+          )}
           {elderMode && (
             <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-extrabold text-teal-900">
               Grandparent / Caregiver Large-Print Schedule Active

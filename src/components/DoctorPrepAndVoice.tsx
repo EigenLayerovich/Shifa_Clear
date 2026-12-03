@@ -7,6 +7,7 @@ import {
   Copy,
   FileDown,
   Languages,
+  MessageCircle,
   ShieldCheck,
   Square,
   Stethoscope,
@@ -31,6 +32,7 @@ interface DoctorPrepAndVoiceProps {
   audioProgress: number;
   audioProviderLabel: string | null;
   onToggleSpeak: () => void;
+  onPrintDoctorBrief?: () => void;
 }
 
 export function DoctorPrepAndVoice({
@@ -43,6 +45,7 @@ export function DoctorPrepAndVoice({
   audioProgress,
   audioProviderLabel,
   onToggleSpeak,
+  onPrintDoctorBrief,
 }: DoctorPrepAndVoiceProps) {
   const t = UI_STRINGS[language];
   const langMeta = LANGUAGE_MAP[language];
@@ -340,9 +343,19 @@ export function DoctorPrepAndVoice({
             )}
           </button>
 
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(narrative.caregiverWhatsappSummary)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-800"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <span>Send via WhatsApp</span>
+          </a>
+
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => (onPrintDoctorBrief ? onPrintDoctorBrief() : window.print())}
             className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-slate-800"
           >
             <FileDown className="h-4 w-4 text-teal-300" aria-hidden="true" />

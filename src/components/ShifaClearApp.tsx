@@ -23,11 +23,25 @@ import type {
 } from '@/lib/clinical/types';
 import { DEMO_CASES } from '@/lib/demo/cases';
 import { LANGUAGE_MAP, UI_STRINGS } from '@/lib/i18n/uiStrings';
+import {
+  createDefaultFamilyVault,
+  decryptVaultPayload,
+  encryptVaultPayload,
+  FAMILY_VAULT_STORAGE_KEY,
+  isEncryptedEnvelope,
+  saveVisitToMember,
+  type EncryptedVaultEnvelope,
+  type FamilyRelation,
+  type FamilyVaultMember,
+  type FamilyVaultState,
+} from '@/lib/vault/familyVault';
 import { BilingualPrintSheet } from './BilingualPrintSheet';
 import { BiomarkerDashboard } from './BiomarkerDashboard';
 import { ClinicalAuditDrawer } from './ClinicalAuditDrawer';
 import { ClinicalQaPanel } from './ClinicalQaPanel';
 import { DoctorPrepAndVoice } from './DoctorPrepAndVoice';
+import { FamilyVaultPanel } from './FamilyVaultPanel';
+import { FridgeTimetablePrintSheet } from './FridgeTimetablePrintSheet';
 import { HeaderBar, type FamilyProfileKey, type ThemePreference } from './HeaderBar';
 import { IntakePanel } from './IntakePanel';
 import { LongitudinalTrendChart } from './LongitudinalTrendChart';
@@ -52,6 +66,16 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
   const [isBreastfeeding, setIsBreastfeeding] = useState(false);
   const [allergies, setAllergies] = useState<DrugAllergyClass[]>([]);
   const [pdfRedactionNotice, setPdfRedactionNotice] = useState<string | null>(null);
+
+  // Encrypted Multi-Member Family Vault + Print Mode ('discharge' vs 'fridge')
+  const [familyVault, setFamilyVault] = useState<FamilyVaultState>(() => createDefaultFamilyVault());
+  const [vaultPin, setVaultPin] = useState<string | null>(null);
+  const [vaultLocked, setVaultLocked] = useState(false);
+  const [lockedEnvelope, setLockedEnvelope] = useState<EncryptedVaultEnvelope | null>(null);
+  const [vaultPinError, setVaultPinError] = useState<string | null>(null);
+  const [vaultNotice, setVaultNotice] = useState<string | null>(null);
+  const [printMode, setPrintMode] = useState<'discharge' | 'fridge'>('discharge');
+  const [printRamadanMode, setPrintRamadanMode] = useState(false);
 
   const [analysis, setAnalysis] = useState<ShifaClearAnalysisResponse | null>(null);
   const [savedOfflineReport, setSavedOfflineReport] = useState<ShifaClearAnalysisResponse | null>(null);
@@ -194,10 +218,146 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
           setSavedOfflineReport(parsed);
         }
       }
+      const rawVault = window.localStorage.getItem(FAMILY_VAULT_STORAGE_KEY);
+      if (rawVault) {
+        const parsedVault = JSON.parse(rawVault) as unknown;
+        if (isEncryptedEnvelope(parsedVault)) {
+          setLockedEnvelope(parsedVault);
+          setVaultLocked(true);
+        } else if (
+          parsedVault &&
+          typeof parsedVault === 'object' &&
+          Array.isArray((parsedVault as FamilyVaultState).members)
+        ) {
+          setFamilyVault(parsedVault as FamilyVaultState);
+        }
+      }
     } catch {
       // Ignore storage read issues
     }
   }, []);
+
+  const persistFamilyVault = async (nextVault: FamilyVaultState, pinOverride?: string | null) => {
+    setFamilyVault(nextVault);
+    if (typeof window === 'undefined') return;
+    try {
+      const effectivePin = pinOverride !== undefined ? pinOverride : vaultPin;
+      if (effectivePin) {
+        const encrypted = await encryptVaultPayload(nextVault, effectivePin);
+        window.localStorage.setItem(FAMILY_VAULT_STORAGE_KEY, JSON.stringify(encrypted));
+        setLockedEnvelope(encrypted);
+      } else {
+        window.localStorage.setItem(FAMILY_VAULT_STORAGE_KEY, JSON.stringify(nextVault));
+      }
+    } catch {
+      // Ignore storage quota issues
+    }
+  };
+
+  const commitAnalysisWithVault = (incoming: ShifaClearAnalysisResponse) => {
+    if (vaultLocked) {
+      setAnalysis(incoming);
+      return;
+    }
+    const { vault: nextVault, enrichedResponse, blockedReason } = saveVisitToMember(
+      familyVault,
+      familyVault.activeMemberId,
+      incoming,
+    );
+    if (blockedReason) {
+      setVaultNotice(blockedReason);
+      setAnalysis(incoming);
+      return;
+    }
+    setVaultNotice(null);
+    setAnalysis(enrichedResponse);
+    void persistFamilyVault(nextVault);
+  };
+
+  const handleUnlockVault = async (pin: string) => {
+    if (!lockedEnvelope) return;
+    try {
+      const decrypted = await decryptVaultPayload(lockedEnvelope, pin);
+      setFamilyVault(decrypted);
+      setVaultPin(pin);
+      setVaultLocked(false);
+      setVaultPinError(null);
+    } catch {
+      setVaultPinError('Incorrect PIN — could not decrypt Family Vault.');
+    }
+  };
+
+  const handleSetVaultPin = async (pin: string) => {
+    setVaultPin(pin);
+    await persistFamilyVault(familyVault, pin);
+    setVaultNotice('Family Vault encrypted on-device with AES-256-GCM.');
+  };
+
+  const handleLockVault = () => {
+    setVaultPin(null);
+    setVaultLocked(true);
+    setVaultNotice(null);
+  };
+
+  const handleSelectVaultMember = (member: FamilyVaultMember) => {
+    const nextVault: FamilyVaultState = { ...familyVault, activeMemberId: member.id };
+    setAge(member.age);
+    setSex(member.sex);
+    setIsPregnant(Boolean(member.sex === 'female' && member.isPregnant));
+    setIsBreastfeeding(Boolean(member.sex === 'female' && member.isBreastfeeding));
+    setAllergies(member.allergies || []);
+    setVaultNotice(null);
+    void persistFamilyVault(nextVault);
+  };
+
+  const handleAddVaultMember = (input: {
+    name: string;
+    relation: FamilyRelation;
+    age: number;
+    sex: BiologicalSex;
+  }) => {
+    const newMember: FamilyVaultMember = {
+      id: `member-${Date.now()}`,
+      name: input.name,
+      relation: input.relation,
+      age: input.age,
+      sex: input.sex,
+      visits: [],
+    };
+    const nextVault: FamilyVaultState = {
+      ...familyVault,
+      activeMemberId: newMember.id,
+      members: [...familyVault.members, newMember],
+    };
+    setAge(newMember.age);
+    setSex(newMember.sex);
+    setIsPregnant(false);
+    setIsBreastfeeding(false);
+    setAllergies([]);
+    void persistFamilyVault(nextVault);
+  };
+
+  const handleClearVault = () => {
+    try {
+      window.localStorage.removeItem(FAMILY_VAULT_STORAGE_KEY);
+      window.localStorage.removeItem('shifaclear_last_report_v1');
+    } catch {
+      // ignore
+    }
+    setFamilyVault(createDefaultFamilyVault());
+    setVaultPin(null);
+    setVaultLocked(false);
+    setLockedEnvelope(null);
+    setSavedOfflineReport(null);
+    setVaultPinError(null);
+    setVaultNotice('Family Vault and saved offline data wiped from this device.');
+  };
+
+  const triggerPrint = (mode: 'discharge' | 'fridge', useRamadan = false) => {
+    setPrintMode(mode);
+    setPrintRamadanMode(useRamadan);
+    window.setTimeout(() => window.print(), 60);
+  };
 
   // Automatically persist the latest verified analysis locally for offline PWA access
   useEffect(() => {
@@ -389,7 +549,7 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
         setAge(Math.max(1, Math.round(data.evaluation.patientContext.age)));
         setSex(data.evaluation.patientContext.sex);
       }
-      setAnalysis(data);
+      commitAnalysisWithVault(data);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Upload analysis failed.');
     } finally {
@@ -525,7 +685,7 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not analyze clinical text.');
-      setAnalysis(data);
+      commitAnalysisWithVault(data);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Text analysis failed.');
     } finally {
@@ -822,16 +982,46 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
       />
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-9">
-        {analysis && (
-          <BilingualPrintSheet
-            evaluation={analysis.evaluation}
-            narrative={analysis.narrative}
-            language={language}
-          />
-        )}
+        {analysis &&
+          (printMode === 'fridge' ? (
+            <FridgeTimetablePrintSheet
+              evaluation={analysis.evaluation}
+              explanations={analysis.narrative.medicationExplanations}
+              language={language}
+              ramadanMode={printRamadanMode}
+              memberName={
+                familyVault.members.find((m) => m.id === familyVault.activeMemberId)?.name
+              }
+            />
+          ) : (
+            <BilingualPrintSheet
+              evaluation={analysis.evaluation}
+              narrative={analysis.narrative}
+              language={language}
+            />
+          ))}
 
         <div className={analysis ? 'print:hidden' : ''}>
         {!analysis ? (
+          <div className="space-y-6">
+          <FamilyVaultPanel
+            vault={familyVault}
+            isLocked={vaultLocked}
+            isEncrypted={Boolean(vaultPin || lockedEnvelope)}
+            pinError={vaultPinError}
+            vaultNotice={vaultNotice}
+            onUnlockVault={handleUnlockVault}
+            onSetVaultPin={handleSetVaultPin}
+            onLockVault={handleLockVault}
+            onSelectMember={handleSelectVaultMember}
+            onAddMember={handleAddVaultMember}
+            onOpenVisit={(member, visit) => {
+              setAge(member.age);
+              setSex(member.sex);
+              setAnalysis(visit.response);
+            }}
+            onClearAllVault={handleClearVault}
+          />
           <IntakePanel
             language={language}
             age={age}
@@ -889,6 +1079,7 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
                 : undefined
             }
           />
+          </div>
         ) : (
           <div className="space-y-7">
             {/* Top Action & Context Bar */}
@@ -1096,6 +1287,7 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
               language={language}
               elderMode={elderMode}
               onSpeakText={(txt) => speakText(txt)}
+              onPrintFridgeTimetable={(ramadan) => triggerPrint('fridge', ramadan)}
             />
 
             {/* Doctor Visit Prep & Voice Handoff */}
@@ -1109,6 +1301,7 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
               audioProgress={audioProgress}
               audioProviderLabel={audioProviderLabel}
               onToggleSpeak={handleToggleMainSpeech}
+              onPrintDoctorBrief={() => triggerPrint('discharge', false)}
             />
 
             {/* Grounded UAE Clinical Follow-Up Q&A */}

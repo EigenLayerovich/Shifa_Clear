@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import UserNotifications
 
 struct ReportDashboardView: View {
     @Bindable var vm: ShifaClearViewModel
@@ -268,6 +269,27 @@ struct ReportDashboardView: View {
                                 .background(Color.red, in: RoundedRectangle(cornerRadius: 12))
                                 .foregroundStyle(.white)
                         }
+                    }
+
+                    if alert.category == "timing_conflict" && alert.involvedItems.count >= 2 {
+                        Button {
+                            scheduleFourHourSplitReminder(
+                                firstDrug: alert.involvedItems[0],
+                                secondDrug: alert.involvedItems[1]
+                            )
+                            WatchSyncManager.shared.pushAnalysis(response)
+                            watchSyncedPulse = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                                watchSyncedPulse = false
+                            }
+                        } label: {
+                            Label("Start 4h Split Reminder (iPhone + Watch)", systemImage: "timer")
+                                .font(.caption.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(ShifaTheme.tealBrand)
                     }
                 }
                 .padding(14)
@@ -754,5 +776,20 @@ struct ReportDashboardView: View {
 
     private func formatNumber(_ val: Double) -> String {
         val.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", val) : String(format: "%.1f", val)
+    }
+
+    private func scheduleFourHourSplitReminder(firstDrug: String, secondDrug: String) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "ShifaClear · 4h Safe Split Complete"
+            content.body = "You can now safely take \(secondDrug) (4 hours after \(firstDrug))."
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 4 * 3600, repeats: false)
+            let req = UNNotificationRequest(identifier: "shifaclear-ios-4h-split", content: content, trigger: trigger)
+            center.removePendingNotificationRequests(withIdentifiers: ["shifaclear-ios-4h-split"])
+            center.add(req)
+        }
     }
 }
