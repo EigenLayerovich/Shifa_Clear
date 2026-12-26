@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   ClipboardCheck,
+  FlaskConical,
   Globe,
   Moon,
   Pill,
@@ -252,8 +254,16 @@ export function HeaderBar({
               className="inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E2DDD2] bg-white px-2.5 text-[11px] font-semibold text-[#18181B] transition hover:bg-[#F3F1EC]"
             >
               <ClipboardCheck className="h-3.5 w-3.5 text-[#0D5C56]" aria-hidden="true" />
-              <span>{hasEvaluation ? t.auditTrailBtn : '12/12'}</span>
+              <span>{hasEvaluation ? t.auditTrailBtn : 'Audit'}</span>
             </button>
+            <Link
+              href="/benchmark"
+              title="Open live UAE-MedSafe-100 Red-Team Arena"
+              className="inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-lg border border-[#E2DDD2] bg-white px-2.5 text-[11px] font-semibold text-[#18181B] transition hover:border-[#0D5C56] hover:text-[#0D5C56]"
+            >
+              <FlaskConical className="h-3.5 w-3.5 text-[#0D5C56]" aria-hidden="true" />
+              <span>Arena 100</span>
+            </Link>
             <button
               type="button"
               onClick={onToggleTheme}

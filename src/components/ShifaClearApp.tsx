@@ -44,11 +44,14 @@ import { FamilyVaultPanel } from './FamilyVaultPanel';
 import { FridgeTimetablePrintSheet } from './FridgeTimetablePrintSheet';
 import { HeaderBar, type FamilyProfileKey, type ThemePreference } from './HeaderBar';
 import { IntakePanel } from './IntakePanel';
+import { LiveVoiceCaregiverPanel } from './LiveVoiceCaregiverPanel';
 import { LongitudinalTrendChart } from './LongitudinalTrendChart';
 import { MedicationTimetable } from './MedicationTimetable';
 import { QrSettingsModal } from './QrSettingsModal';
 import { QuickDrugCheckerModal } from './QuickDrugCheckerModal';
 import { UrgentAlertBanner } from './UrgentAlertBanner';
+import { VitalsFusionPanel } from './VitalsFusionPanel';
+import { WhatIfCascadePanel } from './WhatIfCascadePanel';
 
 interface ShifaClearAppProps {
   hasServerApiKey: boolean;
@@ -1268,6 +1271,15 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
               language={language}
             />
 
+            {/* Connected Lab -> CKD-EPI eGFR -> Medication Safety Cascade Simulator */}
+            <WhatIfCascadePanel
+              key={`cascade-${analysis.demoCaseId || analysis.evaluation.reportDate || 'custom'}`}
+              evaluation={analysis.evaluation}
+            />
+
+            {/* Apple Watch & Home Vitals <-> Active Medication Safety Fusion */}
+            <VitalsFusionPanel medications={analysis.evaluation.medications} />
+
             {/* Lab Biomarker Gauges */}
             <BiomarkerDashboard
               biomarkers={analysis.evaluation.biomarkers}
@@ -1302,6 +1314,14 @@ export function ShifaClearApp({ hasServerApiKey }: ShifaClearAppProps) {
               audioProviderLabel={audioProviderLabel}
               onToggleSpeak={handleToggleMainSpeech}
               onPrintDoctorBrief={() => triggerPrint('discharge', false)}
+            />
+
+            {/* Real-Time Bidirectional Voice Caregiver Mode (Gemini 3.8 Live + Grounded Fallback) */}
+            <LiveVoiceCaregiverPanel
+              key={`live-voice-${analysis.demoCaseId || 'custom'}-${language}`}
+              evaluation={analysis.evaluation}
+              language={language}
+              sessionApiKey={sessionApiKey}
             />
 
             {/* Grounded UAE Clinical Follow-Up Q&A */}
